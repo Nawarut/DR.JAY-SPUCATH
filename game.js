@@ -1,0 +1,1121 @@
+// Core Game Engine for Grand Pixel Hotel
+(() => {
+  const state = {
+    day: 1,
+    maxDays: GAME_CONFIG.MAX_DAYS,
+    targetRep: GAME_CONFIG.TARGET_REP,
+    difficulty: 'normal',
+    baseAp: GAME_CONFIG.BASE_AP,
+    upkeepPerRoom: GAME_CONFIG.UPKEEP_PER_ROOM,
+    gold: GAME_CONFIG.START_GOLD,
+    rep: GAME_CONFIG.START_REP,
+    ap: GAME_CONFIG.BASE_AP,
+    maxAp: GAME_CONFIG.BASE_AP,
+    rooms: [],
+    lobby: [],
+    deck: [],
+    hand: [],
+    discard: [],
+    currentEvent: null,
+    selectedCardIndex: null,
+    selectedGuestIndex: null,
+    soldCardToday: false,
+    guestsServed: 0,
+    dayScores: [],
+    newlyDrawnUids: [],
+    prevHud: { gold: null, rep: null, ap: null },
+    gameOver: false
+  };
+
+  // DOM References
+  const el = {
+    brandSprite: document.getElementById('brand-sprite'),
+    day: document.getElementById('hud-day'),
+    hudDiff: document.getElementById('hud-diff'),
+    dayTrack: document.getElementById('day-track'),
+    gold: document.getElementById('hud-gold'),
+    rep: document.getElementById('hud-rep'),
+    ap: document.getElementById('hud-ap'),
+    repProgress: document.getElementById('rep-progress'),
+    eventTitle: document.getElementById('event-title'),
+    eventDesc: document.getElementById('event-desc'),
+    phaseBadge: document.getElementById('phase-badge'),
+    lobbyQueue: document.getElementById('lobby-queue'),
+    lobbyCount: document.getElementById('lobby-count'),
+    floorsContainer: document.getElementById('floors-container'),
+    handCards: document.getElementById('hand-cards'),
+    handCount: document.getElementById('hand-count'),
+    deckCount: document.getElementById('deck-count'),
+    discardCount: document.getElementById('discard-count'),
+    selectionStatus: document.getElementById('selection-status'),
+    logList: document.getElementById('log-list'),
+    btnDraw: document.getElementById('btn-draw'),
+    btnEndDay: document.getElementById('btn-end-day'),
+    btnSellCard: document.getElementById('btn-sell-card'),
+    btnRules: document.getElementById('btn-rules'),
+    btnScoreboard: document.getElementById('btn-scoreboard'),
+    btnSound: document.getElementById('btn-sound'),
+    btnRestart: document.getElementById('btn-restart'),
+    modalRules: document.getElementById('modal-rules'),
+    closeRules: document.getElementById('close-rules'),
+    btnStartPlaying: document.getElementById('btn-start-playing'),
+    modalGameover: document.getElementById('modal-gameover'),
+    gameoverTitle: document.getElementById('gameover-title'),
+    gameoverRank: document.getElementById('gameover-rank'),
+    gameoverMsg: document.getElementById('gameover-msg'),
+    finalRep: document.getElementById('final-rep'),
+    finalGold: document.getElementById('final-gold'),
+    finalDays: document.getElementById('final-days'),
+    finalGuests: document.getElementById('final-guests'),
+    btnPlayAgain: document.getElementById('btn-play-again'),
+    btnGameoverBoard: document.getElementById('btn-gameover-board'),
+    modalScoreboard: document.getElementById('modal-scoreboard'),
+    closeScoreboard: document.getElementById('close-scoreboard'),
+    btnCloseScoreboard: document.getElementById('btn-close-scoreboard'),
+    sbTotalScore: document.getElementById('sb-total-score'),
+    sbAvgGrade: document.getElementById('sb-avg-grade'),
+    sbHighScore: document.getElementById('sb-high-score'),
+    sbChart: document.getElementById('sb-chart'),
+    sbTableBody: document.getElementById('sb-table-body'),
+    sbHallOfFame: document.getElementById('sb-hall-of-fame'),
+    modalSetup: document.getElementById('modal-setup'),
+    closeSetup: document.getElementById('close-setup'),
+    setupDiffOptions: document.getElementById('setup-diff-options'),
+    setupDaysOptions: document.getElementById('setup-days-options'),
+    setupPreview: document.getElementById('setup-preview'),
+    btnLaunchGame: document.getElementById('btn-launch-game'),
+    modalSpecialEvent: document.getElementById('modal-special-event'),
+    seTag: document.getElementById('se-tag'),
+    seTitle: document.getElementById('se-title'),
+    seDesc: document.getElementById('se-desc'),
+    seChoices: document.getElementById('se-choices'),
+    fxLayer: document.getElementById('fx-layer')
+  };
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function buildDeck() {
+    const cards = [];
+    let uid = 1;
+    for (const entry of DECK_RECIPE) {
+      const tpl = CARD_TEMPLATES.find(c => c.id === entry.id);
+      if (!tpl) continue;
+      for (let i = 0; i < entry.count; i++) {
+        cards.push({ ...tpl, uid: uid++ });
+      }
+    }
+    return shuffle(cards);
+  }
+
+  function drawCards(count) {
+    let drawn = 0;
+    for (let i = 0; i < count; i++) {
+      if (state.hand.length >= GAME_CONFIG.MAX_HAND) break;
+      if (state.deck.length === 0) {
+        if (state.discard.length === 0) break;
+        state.deck = shuffle([...state.discard]);
+        state.discard = [];
+        addLog('สับการ์ดจากกองทิ้งกลับเข้าสำรับ', 'warn');
+      }
+      const card = state.deck.pop();
+      state.hand.push(card);
+      state.newlyDrawnUids.push(card.uid);
+      animateCardDraw(drawn * 85);
+      drawn++;
+    }
+    if (drawn > 0) {
+      bumpElement(document.querySelector('.deck-pile'), 'pile-bump');
+    }
+  }
+
+  function addLog(text, tone = 'normal') {
+    const item = document.createElement('div');
+    item.className = `log-item ${tone}`;
+    item.textContent = `[วัน ${state.day}] ${text}`;
+    el.logList.prepend(item);
+    while (el.logList.children.length > 35) {
+      el.logList.removeChild(el.logList.lastChild);
+    }
+  }
+
+  function spawnFloatText(targetEl, text, color = '#f5b942') {
+    if (!targetEl) return;
+    const rect = targetEl.getBoundingClientRect();
+    const div = document.createElement('div');
+    div.className = 'float-text';
+    div.style.left = `${rect.left + rect.width / 2 - 20}px`;
+    div.style.top = `${rect.top + 10}px`;
+    div.style.color = color;
+    div.textContent = text;
+    el.fxLayer.appendChild(div);
+    setTimeout(() => div.remove(), 1100);
+  }
+
+  function bumpElement(targetEl, cls) {
+    if (!targetEl) return;
+    targetEl.classList.remove(cls);
+    void targetEl.offsetWidth;
+    targetEl.classList.add(cls);
+  }
+
+  function animateFly(fromEl, toEl, node, duration = 360, delay = 0) {
+    if (!fromEl || !toEl || !node.animate) {
+      node.remove();
+      return;
+    }
+    const r1 = fromEl.getBoundingClientRect();
+    const r2 = toEl.getBoundingClientRect();
+    node.style.left = `${r1.left + r1.width / 2 - 32}px`;
+    node.style.top = `${r1.top + r1.height / 2 - 44}px`;
+    el.fxLayer.appendChild(node);
+
+    const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2);
+    const dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
+
+    const anim = node.animate(
+      [
+        { transform: 'translate(0, 0) scale(0.95) rotate(-4deg)', opacity: 0.95 },
+        { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 26}px) scale(1.08) rotate(3deg)`, opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(0.75) rotate(0deg)`, opacity: 0.15 }
+      ],
+      { duration, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+    );
+    anim.onfinish = () => node.remove();
+  }
+
+  function animateCardDraw(delay = 0) {
+    const deckEl = document.querySelector('.deck-pile');
+    const handEl = el.handCards;
+    if (!deckEl || !handEl) return;
+    const card = document.createElement('div');
+    card.className = 'flying-card';
+    card.textContent = '★';
+    animateFly(deckEl, handEl, card, 380, delay);
+  }
+
+  function animateCardPlay(cardIndex, targetEl, title) {
+    const cardEls = el.handCards.querySelectorAll('.play-card');
+    const fromEl = cardEls[cardIndex] || el.handCards;
+    const toEl = targetEl || document.querySelector('.discard-pile');
+    if (!fromEl || !toEl) return;
+    const card = document.createElement('div');
+    card.className = 'flying-card face-up';
+    card.textContent = title || 'CARD';
+    animateFly(fromEl, toEl, card, 340, 0);
+  }
+
+  function animateGuestFly(guestIndex, roomEl, guestType) {
+    const guestEls = el.lobbyQueue.querySelectorAll('.guest-card');
+    const fromEl = guestEls[guestIndex] || el.lobbyQueue;
+    if (!fromEl || !roomEl) return;
+    const chip = document.createElement('div');
+    chip.className = 'flying-guest';
+    chip.innerHTML = `<img src="${PixelSprites.guest(guestType, 3)}" alt="guest" />`;
+    animateFly(fromEl, roomEl, chip, 360, 0);
+  }
+
+  function createGuestInstance(forceHighTier = false) {
+    let pool = GUEST_POOL;
+    const preset = DIFFICULTY_PRESETS[state.difficulty] || DIFFICULTY_PRESETS.normal;
+    if (forceHighTier || (preset.vipBias && Math.random() < 0.35)) {
+      pool = GUEST_POOL.filter(g => g.minStars >= 2);
+    } else if (state.day <= 2 && state.difficulty !== 'hard') {
+      pool = GUEST_POOL.filter(g => g.minStars <= 2);
+    }
+    const tpl = pool[Math.floor(Math.random() * pool.length)];
+    return { ...tpl, id: Math.random().toString(36).slice(2, 8) };
+  }
+
+  function triggerSpecialEvent() {
+    const ev = SPECIAL_EVENTS[Math.floor(Math.random() * SPECIAL_EVENTS.length)];
+    el.seTag.textContent = ev.tag;
+    el.seTitle.textContent = ev.title;
+    el.seDesc.textContent = ev.desc;
+    el.seChoices.innerHTML = '';
+
+    ev.choices.forEach(choice => {
+      const btn = document.createElement('button');
+      btn.className = 'special-choice-btn';
+      const affordable = state.gold >= (choice.minGold || 0);
+      btn.disabled = !affordable;
+      btn.innerHTML = `
+        <strong>${choice.label}</strong>
+        <span>${choice.sub}${!affordable ? ' (เงินไม่พอ)' : ''}</span>
+      `;
+      btn.addEventListener('click', () => {
+        PixelAudio.card();
+        state.ap = Math.max(0, state.ap + (choice.apDelta || 0));
+        state.gold += choice.goldDelta || 0;
+        state.rep = Math.max(0, state.rep + (choice.repDelta || 0));
+        if (choice.drawCards > 0) {
+          drawCards(choice.drawCards);
+        }
+        addLog(`อีเวนต์พิเศษ [${ev.title}]: ${choice.label}`, 'warn');
+        el.modalSpecialEvent.classList.add('hidden');
+        render();
+      });
+      el.seChoices.appendChild(btn);
+    });
+
+    el.modalSpecialEvent.classList.remove('hidden');
+  }
+
+  function startMorningPhase() {
+    state.soldCardToday = false;
+    state.selectedCardIndex = null;
+    state.selectedGuestIndex = null;
+    state.maxAp = state.baseAp;
+    state.ap = state.maxAp;
+
+    // Draw Event
+    const ev = DAILY_EVENTS[Math.floor(Math.random() * DAILY_EVENTS.length)];
+    state.currentEvent = ev;
+    el.eventTitle.textContent = ev.title;
+    el.eventDesc.textContent = ev.desc;
+    addLog(`เหตุการณ์: ${ev.title}`, ev.type === 'bad' ? 'bad' : ev.type === 'good' ? 'good' : 'warn');
+
+    if (ev.apBonus) {
+      state.maxAp += ev.apBonus;
+      state.ap += ev.apBonus;
+    }
+    if (ev.repBonus) {
+      state.rep += ev.repBonus;
+    }
+    if (ev.dirtyOne) {
+      const builtClean = state.rooms.filter(r => r.type && !r.dirty && !r.guest);
+      if (builtClean.length > 0) {
+        const pick = builtClean[Math.floor(Math.random() * builtClean.length)];
+        pick.dirty = true;
+      }
+    }
+
+    // Spawn 2-3 guests in lobby
+    state.lobby = [];
+    const guestCount = state.day >= 4 ? 3 : 2 + (Math.random() < 0.4 ? 1 : 0);
+    for (let i = 0; i < guestCount; i++) {
+      state.lobby.push(createGuestInstance(false));
+    }
+
+    // Draw 2 cards at start of day (up to hand limit)
+    drawCards(state.day === 1 ? 4 : 2);
+    render();
+
+    // Trigger Special Event on milestone days (every 5 days) or 38% chance from Day 2+
+    if (state.day >= 2 && (state.day % 5 === 0 || Math.random() < 0.38)) {
+      triggerSpecialEvent();
+    }
+  }
+
+  function initGame(difficulty = state.difficulty, maxDays = state.maxDays) {
+    const preset = DIFFICULTY_PRESETS[difficulty] || DIFFICULTY_PRESETS.normal;
+    state.difficulty = preset.id;
+    state.maxDays = maxDays;
+    state.targetRep = Math.round(maxDays * preset.repPerDay);
+    state.baseAp = preset.baseAp;
+    state.upkeepPerRoom = preset.upkeep;
+
+    state.day = 1;
+    state.gold = preset.startGold;
+    state.rep = GAME_CONFIG.START_REP;
+    state.guestsServed = 0;
+    state.dayScores = [];
+    state.gameOver = false;
+    state.deck = buildDeck();
+    state.hand = [];
+    state.discard = [];
+    el.logList.innerHTML = '';
+
+    // 6 Room Slots across 3 Floors (index 0-1 Floor 3, 2-3 Floor 2, 4-5 Floor 1)
+    state.rooms = [
+      { id: 0, floor: 3, label: '301', type: null, dirty: false, guest: null },
+      { id: 1, floor: 3, label: '302', type: null, dirty: false, guest: null },
+      { id: 2, floor: 2, label: '201', type: null, dirty: false, guest: null },
+      { id: 3, floor: 2, label: '202', type: null, dirty: false, guest: null },
+      { id: 4, floor: 1, label: '101', type: 'standard', dirty: false, guest: null },
+      { id: 5, floor: 1, label: '102', type: 'standard', dirty: false, guest: null }
+    ];
+
+    el.modalGameover.classList.add('hidden');
+    el.modalSetup.classList.add('hidden');
+    addLog(`เปิดกิจการ [${preset.label}] เป้าหมาย: ${state.targetRep}★ ภายใน ${state.maxDays} วัน`, 'good');
+    startMorningPhase();
+  }
+
+  function isRoomValidForCard(room, card) {
+    if (!card) return false;
+    if (card.target === 'empty_room') {
+      return room.type === null;
+    }
+    if (card.target === 'build_or_upgrade_2') {
+      return room.type === null || (room.type === 'standard' && !room.guest);
+    }
+    if (card.target === 'upgrade_3') {
+      return (room.type === 'standard' || room.type === 'deluxe' || room.type === 'spa') && !room.guest;
+    }
+    if (card.target === 'occupied_room') {
+      return room.type !== null && room.guest !== null;
+    }
+    return false;
+  }
+
+  function isRoomValidForGuest(room, guest) {
+    if (!guest || !room.type || room.dirty || room.guest) return false;
+    const roomInfo = ROOM_TYPES[room.type];
+    return roomInfo.stars >= guest.minStars;
+  }
+
+  function playCardOnRoom(cardIndex, roomId) {
+    const card = state.hand[cardIndex];
+    const room = state.rooms.find(r => r.id === roomId);
+    if (!card || !room) return;
+
+    if (state.ap < card.ap) {
+      PixelAudio.error();
+      setStatus('AP ไม่พอสำหรับใช้การ์ดนี้!');
+      return;
+    }
+    if (state.gold < card.cost) {
+      PixelAudio.error();
+      setStatus(`เงินไม่พอ! ต้องการ $${card.cost}`);
+      return;
+    }
+    if (!isRoomValidForCard(room, card)) {
+      PixelAudio.error();
+      setStatus('ห้องนี้ไม่ตรงเงื่อนไขของการ์ด');
+      return;
+    }
+
+    state.ap -= card.ap;
+    state.gold -= card.cost;
+
+    const roomEl = document.querySelector(`[data-room-id="${room.id}"]`);
+    animateCardPlay(cardIndex, roomEl, card.title);
+
+    if (card.category === 'room') {
+      room.type = card.roomType;
+      room.dirty = false;
+      PixelAudio.checkin();
+      const rInfo = ROOM_TYPES[card.roomType];
+      addLog(`สร้าง/อัปเกรดห้อง ${room.label} เป็น ${rInfo.name} (${rInfo.stars}★)`, 'good');
+      spawnFloatText(roomEl, `${rInfo.stars}★ ใหม่!`, '#5eb8e8');
+    } else if (card.effect === 'pamper_guest') {
+      state.gold += 25;
+      state.rep += 2;
+      PixelAudio.coin();
+      addLog(`เชฟเสิร์ฟอาหารที่ห้อง ${room.label}: +$25, +2★`, 'good');
+      spawnFloatText(roomEl, '+$25 +2★', '#4cc980');
+    }
+
+    state.discard.push(state.hand.splice(cardIndex, 1)[0]);
+    state.selectedCardIndex = null;
+    render();
+    bumpElement(document.querySelector(`[data-room-id="${room.id}"]`), 'room-flash');
+    bumpElement(document.querySelector('.discard-pile'), 'pile-bump');
+  }
+
+  function playGlobalCard(cardIndex) {
+    const card = state.hand[cardIndex];
+    if (!card || card.target !== 'global') return;
+
+    if (state.ap < card.ap) {
+      PixelAudio.error();
+      setStatus('AP ไม่พอสำหรับใช้การ์ดนี้!');
+      return;
+    }
+    if (state.gold < card.cost) {
+      PixelAudio.error();
+      setStatus(`เงินไม่พอ! ต้องการ $${card.cost}`);
+      return;
+    }
+
+    state.ap -= card.ap;
+    state.gold -= card.cost;
+    animateCardPlay(cardIndex, document.querySelector('.discard-pile'), card.title);
+
+    if (card.effect === 'clean_all') {
+      let cleaned = 0;
+      state.rooms.forEach(r => {
+        if (r.dirty) {
+          r.dirty = false;
+          cleaned++;
+        }
+      });
+      PixelAudio.clean();
+      addLog(`ทีมแม่บ้านทำความสะอาด ${cleaned} ห้องเรียบร้อย!`, 'good');
+    } else if (card.effect === 'gain_ap') {
+      state.ap += 2;
+      drawCards(1);
+      PixelAudio.card();
+      addLog('พนักงานต้อนรับช่วยงาน: +2 AP และจั่วการ์ด 1 ใบ!', 'good');
+    } else if (card.effect === 'gain_rep_4') {
+      state.rep += 4;
+      PixelAudio.checkin();
+      addLog('แคมเปญโปรโมทสำเร็จ: ชื่อเสียง +4★!', 'good');
+    } else if (card.effect === 'summon_vip') {
+      const vipGuest = createGuestInstance(true);
+      state.lobby.push(vipGuest);
+      PixelAudio.checkin();
+      addLog(`เชิญแขกพิเศษ "${vipGuest.name}" มาถึงล็อบบี้!`, 'good');
+    } else if (card.effect === 'bonus_gold_30') {
+      state.gold += 30;
+      PixelAudio.coin();
+      addLog('บริการฟาสต์แทร็ก: รับเงินทุนหมุนเวียน +$30', 'good');
+    }
+
+    state.discard.push(state.hand.splice(cardIndex, 1)[0]);
+    state.selectedCardIndex = null;
+    render();
+    bumpElement(document.querySelector('.discard-pile'), 'pile-bump');
+  }
+
+  function checkInGuest(guestIndex, roomId) {
+    const guest = state.lobby[guestIndex];
+    const room = state.rooms.find(r => r.id === roomId);
+    if (!guest || !room) return;
+
+    if (state.ap < 1) {
+      PixelAudio.error();
+      setStatus('AP หมดแล้ว! กดจบวันหรือใช้การ์ดเพิ่ม AP');
+      return;
+    }
+    if (!isRoomValidForGuest(room, guest)) {
+      PixelAudio.error();
+      setStatus(`ห้อง ${room.label} ไม่พร้อม (ต้องสะอาด, ว่าง และระดับ ${guest.minStars}★+)`);
+      return;
+    }
+
+    const roomEl = document.querySelector(`[data-room-id="${room.id}"]`);
+    animateGuestFly(guestIndex, roomEl, guest.type);
+
+    state.ap -= 1;
+    room.guest = { ...guest, nightsLeft: guest.nights };
+    state.lobby.splice(guestIndex, 1);
+    state.selectedGuestIndex = null;
+
+    PixelAudio.checkin();
+    addLog(`เช็กอิน ${guest.name} เข้าห้อง ${room.label} (${guest.nights} คืน)`, 'good');
+    spawnFloatText(roomEl, 'CHECK-IN!', '#4cc980');
+    render();
+    bumpElement(document.querySelector(`[data-room-id="${room.id}"]`), 'room-flash');
+  }
+
+  function quickCleanRoom(roomId) {
+    const room = state.rooms.find(r => r.id === roomId);
+    if (!room || !room.dirty || room.guest) return;
+
+    const cost = GAME_CONFIG.CLEAN_COST + (state.currentEvent?.cleanSurcharge || 0);
+    if (state.ap < 1) {
+      PixelAudio.error();
+      setStatus('AP ไม่พอสำหรับทำความสะอาด!');
+      return;
+    }
+    if (state.gold < cost) {
+      PixelAudio.error();
+      setStatus(`เงินไม่พอทำความสะอาด (ต้องการ $${cost})`);
+      return;
+    }
+
+    state.ap -= 1;
+    state.gold -= cost;
+    room.dirty = false;
+    PixelAudio.clean();
+    addLog(`ทำความสะอาดห้อง ${room.label} (-$${cost})`, 'normal');
+    const roomEl = document.querySelector(`[data-room-id="${room.id}"]`);
+    spawnFloatText(roomEl, '✦ สะอาด!', '#5eb8e8');
+    render();
+    bumpElement(document.querySelector(`[data-room-id="${room.id}"]`), 'room-flash');
+  }
+
+  function endDay() {
+    if (state.gameOver) return;
+
+    let earnedGold = 0;
+    let earnedRep = 0;
+    let dayCheckouts = 0;
+    const eventGoldBonus = state.currentEvent?.goldBonusPerGuest || 0;
+
+    // 1. Process occupied rooms
+    state.rooms.forEach(room => {
+      if (!room.guest) return;
+      const rInfo = ROOM_TYPES[room.type];
+      const nightPay = room.guest.goldPerNight + (rInfo.bonusGold || 0) + eventGoldBonus;
+      earnedGold += nightPay;
+      room.guest.nightsLeft -= 1;
+
+      if (room.guest.nightsLeft <= 0) {
+        const repGain = room.guest.repReward + (rInfo.bonusRep || 0);
+        earnedRep += repGain;
+        dayCheckouts += 1;
+        state.guestsServed += 1;
+        addLog(`${room.guest.name} เช็กเอาท์จากห้อง ${room.label}: +$${nightPay} และ +${repGain}★`, 'good');
+        room.guest = null;
+        room.dirty = true;
+      } else {
+        addLog(`${room.guest.name} พักต่อห้อง ${room.label} (เหลือ ${room.guest.nightsLeft} คืน): +$${nightPay}`, 'normal');
+      }
+    });
+
+    // 2. Unserved lobby guests leave
+    let repPenalty = 0;
+    state.lobby.forEach(g => {
+      if (g.minStars >= 2) {
+        repPenalty += 1;
+      }
+    });
+    if (repPenalty > 0) {
+      addLog(`แขกสำคัญในล็อบบี้รอนานเกินไป (-${repPenalty}★)`, 'bad');
+    }
+
+    // 3. Room upkeep
+    const builtCount = state.rooms.filter(r => r.type !== null).length;
+    const upkeep = builtCount * state.upkeepPerRoom;
+
+    const netGold = earnedGold - upkeep;
+    const netRep = earnedRep - repPenalty;
+    state.gold += netGold;
+    state.rep = Math.max(0, state.rep + netRep);
+
+    const dayScore = Math.max(0, netGold + netRep * 15 + dayCheckouts * 10);
+    const dayGrade = getGradeFromScore(dayScore);
+    state.dayScores.push({
+      day: state.day,
+      earnedGold,
+      upkeep,
+      netGold,
+      netRep,
+      checkouts: dayCheckouts,
+      score: dayScore,
+      grade: dayGrade
+    });
+
+    addLog(`สรุปคืนวันที่ ${state.day}: รายรับ +$${earnedGold}, ค่าดูแล -$${upkeep}, ชื่อเสียง ${netRep >= 0 ? '+' : ''}${netRep}★ (คะแนนตา: ${dayScore} / เกรด ${dayGrade})`, 'warn');
+
+    if (earnedGold > 0) PixelAudio.coin();
+
+    // Check Bankrupt
+    if (state.gold < 0) {
+      finishGame(false);
+      return;
+    }
+
+    // Check End of Campaign Days
+    if (state.day >= state.maxDays) {
+      finishGame(state.rep >= state.targetRep);
+      return;
+    }
+
+    state.day += 1;
+    PixelAudio.newDay();
+    startMorningPhase();
+  }
+
+  function finishGame(won) {
+    state.gameOver = true;
+    el.modalGameover.classList.remove('hidden');
+
+    let rank = 'C';
+    if (state.gold < 0) {
+      rank = 'F';
+      el.gameoverTitle.textContent = '✕ โรงแรมล้มละลาย!';
+      el.gameoverMsg.textContent = 'เงินทุนติดลบระหว่างการบริหาร ลองวางแผนการเงินใหม่อีกครั้งนะ!';
+    } else if (state.rep >= 55 && state.gold >= 200) {
+      rank = 'S';
+      el.gameoverTitle.textContent = '★ ตำนานโรงแรม 5 ดาว!';
+      el.gameoverMsg.textContent = 'สุดยอดผู้จัดการ! ชื่อเสียงและกำไรของคุณโด่งดังระดับโลก!';
+      PixelAudio.victory();
+    } else if (won) {
+      rank = 'A';
+      el.gameoverTitle.textContent = '★ ผ่านเป้าหมายโรงแรม 5 ดาว!';
+      el.gameoverMsg.textContent = 'ยอดเยี่ยมมาก! คุณบริหารโรงแรมจนได้ชื่อเสียงครบตามเป้าหมาย!';
+      PixelAudio.victory();
+    } else if (state.rep >= 25) {
+      rank = 'B';
+      el.gameoverTitle.textContent = '◈ จบฤดูกาลบริหารโรงแรม';
+      el.gameoverMsg.textContent = 'โรงแรมดำเนินกิจการได้มั่นคง แต่อีกนิดเดียวก็จะถึง 40★ แล้ว!';
+    } else {
+      rank = 'C';
+      el.gameoverTitle.textContent = '■ จบ 10 วัน';
+      el.gameoverMsg.textContent = 'โรงแรมยังอยู่รอดได้ ลองอัปเกรดห้องและรับแขก VIP ให้มากขึ้น!';
+    }
+
+    el.gameoverRank.textContent = rank;
+    el.finalRep.textContent = `${state.rep} ★`;
+    el.finalGold.textContent = `$${state.gold}`;
+    el.finalDays.textContent = `${state.day} วัน`;
+    el.finalGuests.textContent = `${state.guestsServed} คน`;
+
+    const totalScore = state.dayScores.reduce((sum, d) => sum + d.score, 0);
+    saveRunScore({
+      rank,
+      score: totalScore,
+      rep: state.rep,
+      gold: state.gold,
+      days: state.day,
+      guests: state.guestsServed
+    });
+  }
+
+  function getGradeFromScore(score) {
+    if (score >= 140) return 'S';
+    if (score >= 95) return 'A';
+    if (score >= 55) return 'B';
+    if (score >= 25) return 'C';
+    return 'D';
+  }
+
+  function getTopRuns() {
+    try {
+      const raw = localStorage.getItem('grandPixelHotel_topRuns');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveRunScore(run) {
+    try {
+      const runs = getTopRuns();
+      runs.push({ ...run, date: new Date().toLocaleDateString('th-TH') });
+      runs.sort((a, b) => b.score - a.score);
+      localStorage.setItem('grandPixelHotel_topRuns', JSON.stringify(runs.slice(0, 5)));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function renderScoreboard() {
+    const totalScore = state.dayScores.reduce((sum, d) => sum + d.score, 0);
+    const avgScore = state.dayScores.length > 0 ? Math.round(totalScore / state.dayScores.length) : 0;
+    const avgGrade = state.dayScores.length > 0 ? getGradeFromScore(avgScore) : '-';
+    const topRuns = getTopRuns();
+    const highScore = Math.max(totalScore, topRuns[0]?.score || 0);
+
+    el.sbTotalScore.textContent = totalScore;
+    el.sbAvgGrade.textContent = avgGrade;
+    el.sbHighScore.textContent = highScore;
+
+    // Render Pixel Bar Chart
+    el.sbChart.innerHTML = '';
+    if (state.dayScores.length === 0) {
+      el.sbChart.innerHTML = '<div class="chart-empty">ยังไม่มีข้อมูลรายวัน (จบวันแรกเพื่อดูผลคะแนน)</div>';
+    } else {
+      const maxScore = Math.max(100, ...state.dayScores.map(d => d.score));
+      const maxRep = Math.max(5, ...state.dayScores.map(d => Math.max(0, d.netRep)));
+      state.dayScores.forEach(d => {
+        const col = document.createElement('div');
+        col.className = 'chart-col';
+        const scoreH = Math.max(6, Math.round((d.score / maxScore) * 70));
+        const repH = Math.max(4, Math.round((Math.max(0, d.netRep) / maxRep) * 70));
+        col.title = `วันที่ ${d.day}: คะแนน ${d.score} (เกรด ${d.grade}) | ชื่อเสียง ${d.netRep >= 0 ? '+' : ''}${d.netRep}★`;
+        col.innerHTML = `
+          <div class="chart-bars">
+            <div class="bar-score" style="height:${scoreH}px"></div>
+            <div class="bar-rep" style="height:${repH}px"></div>
+          </div>
+          <div class="chart-label">D${d.day}</div>
+        `;
+        el.sbChart.appendChild(col);
+      });
+    }
+
+    // Render Day-by-Day Table
+    el.sbTableBody.innerHTML = '';
+    if (state.dayScores.length === 0) {
+      el.sbTableBody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#8f7ba3;">ยังไม่มีบันทึกคะแนน</td></tr>';
+    } else {
+      state.dayScores.forEach(d => {
+        const tr = document.createElement('tr');
+        const netColor = d.netGold >= 0 ? '#4cc980' : '#e85d5d';
+        const repColor = d.netRep >= 0 ? '#4cc980' : '#e85d5d';
+        tr.innerHTML = `
+          <td><strong>วัน ${d.day}</strong></td>
+          <td style="color:#f5b942">+$${d.earnedGold}</td>
+          <td style="color:#cfc1a3">-$${d.upkeep}</td>
+          <td style="color:${netColor}"><strong>${d.netGold >= 0 ? '+' : ''}$${d.netGold}</strong></td>
+          <td style="color:${repColor}"><strong>${d.netRep >= 0 ? '+' : ''}${d.netRep}★</strong></td>
+          <td>${d.checkouts} คน</td>
+          <td><strong>${d.score}</strong></td>
+          <td><span class="grade-pill grade-${d.grade}">${d.grade}</span></td>
+        `;
+        el.sbTableBody.appendChild(tr);
+      });
+    }
+
+    // Render Hall of Fame
+    el.sbHallOfFame.innerHTML = '';
+    if (topRuns.length === 0) {
+      el.sbHallOfFame.innerHTML = '<div style="color:#8f7ba3;font-size:0.82rem;">เล่นจบ 10 วันเพื่อบันทึกสถิติลงบอร์ด!</div>';
+    } else {
+      topRuns.forEach((run, i) => {
+        const row = document.createElement('div');
+        row.className = 'hof-row';
+        row.innerHTML = `
+          <span><strong class="hof-rank">#${i + 1} [${run.rank}]</strong> คะแนนรวม <strong>${run.score}</strong></span>
+          <span>${run.rep}★ | $${run.gold} | ${run.guests} แขก (${run.date || '-'})</span>
+        `;
+        el.sbHallOfFame.appendChild(row);
+      });
+    }
+  }
+
+  function openScoreboard() {
+    renderScoreboard();
+    el.modalScoreboard.classList.remove('hidden');
+  }
+
+  function setStatus(msg) {
+    el.selectionStatus.textContent = msg;
+  }
+
+  function render() {
+    // HUD
+    const preset = DIFFICULTY_PRESETS[state.difficulty] || DIFFICULTY_PRESETS.normal;
+    el.hudDiff.textContent = preset.label;
+    el.day.textContent = `DAY ${state.day} / ${state.maxDays}`;
+    el.gold.textContent = `$${state.gold}`;
+    el.rep.textContent = `${state.rep} / ${state.targetRep}`;
+    el.ap.textContent = `${state.ap} / ${state.maxAp}`;
+
+    if (state.prevHud.gold !== null && state.prevHud.gold !== state.gold) {
+      bumpElement(document.querySelector('.token-gold'), 'token-pop');
+    }
+    if (state.prevHud.rep !== null && state.prevHud.rep !== state.rep) {
+      bumpElement(document.querySelector('.token-rep'), 'token-pop');
+    }
+    if (state.prevHud.ap !== null && state.prevHud.ap !== state.ap) {
+      bumpElement(document.querySelector('.token-ap'), 'token-pop');
+    }
+    state.prevHud = { gold: state.gold, rep: state.rep, ap: state.ap };
+
+    // Render Board Round Track
+    el.dayTrack.innerHTML = '';
+    for (let d = 1; d <= state.maxDays; d++) {
+      const space = document.createElement('div');
+      const isMilestone = d % 5 === 0 || d === state.maxDays;
+      const isActive = d === state.day;
+      const isPassed = d < state.day;
+      space.className = `track-space ${isMilestone ? 'milestone' : ''} ${isActive ? 'active' : ''} ${isPassed ? 'passed' : ''}`;
+      space.innerHTML = isActive
+        ? `<span class="track-pawn">▲</span><span>D${d}</span>`
+        : `<span>D${d}</span>`;
+      el.dayTrack.appendChild(space);
+    }
+
+    const pct = Math.min(100, Math.round((state.rep / state.targetRep) * 100));
+    el.repProgress.style.width = `${pct}%`;
+
+    el.handCount.textContent = state.hand.length;
+    el.deckCount.textContent = state.deck.length;
+    el.discardCount.textContent = state.discard.length;
+
+    el.btnDraw.disabled = state.ap < 1 || state.hand.length >= GAME_CONFIG.MAX_HAND;
+    el.btnSellCard.disabled = state.soldCardToday || state.selectedCardIndex === null;
+
+    // Selection status message
+    if (state.selectedGuestIndex !== null) {
+      const g = state.lobby[state.selectedGuestIndex];
+      setStatus(`เลือกแขก "${g.name}" -> คลิกห้องที่ไฮไลต์สีเขียวเพื่อเช็กอิน (1 AP)`);
+    } else if (state.selectedCardIndex !== null) {
+      const c = state.hand[state.selectedCardIndex];
+      if (c.target === 'global') {
+        setStatus(`เลือกการ์ด "${c.title}" -> คลิกการ์ดซ้ำอีกครั้งเพื่อใช้งานทันที!`);
+      } else {
+        setStatus(`เลือกการ์ด "${c.title}" -> คลิกห้องที่ไฮไลต์สีเขียวบนกระดาน`);
+      }
+    } else {
+      setStatus('เลือกการ์ดในมือ หรือคลิกแขกในล็อบบี้เพื่อเริ่มดำเนินการ');
+    }
+
+    // Render Lobby
+    el.lobbyCount.textContent = `${state.lobby.length} คน`;
+    el.lobbyQueue.innerHTML = '';
+    if (state.lobby.length === 0) {
+      el.lobbyQueue.innerHTML = '<div style="color:#8f7ba3;font-size:0.82rem;padding:14px;text-align:center;">ไม่มีแขกรอในล็อบบี้แล้ว</div>';
+    } else {
+      state.lobby.forEach((guest, idx) => {
+        const card = document.createElement('div');
+        card.className = `guest-card ${state.selectedGuestIndex === idx ? 'selected' : ''}`;
+        card.innerHTML = `
+          <div class="guest-avatar"><img src="${PixelSprites.guest(guest.type, 3)}" alt="${guest.name}" /></div>
+          <div class="guest-info">
+            <h4>${guest.name}</h4>
+            <div class="guest-meta">
+              <span class="guest-tag">${guest.tag}</span>
+            </div>
+          </div>
+          <div class="guest-payout">
+            <span class="pay-gold">$${guest.goldPerNight}/คืน</span>
+            <span class="pay-rep">+${guest.repReward}★</span>
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          PixelAudio.click();
+          state.selectedCardIndex = null;
+          state.selectedGuestIndex = state.selectedGuestIndex === idx ? null : idx;
+          render();
+        });
+        el.lobbyQueue.appendChild(card);
+      });
+    }
+
+    // Render Hotel Floors (Floor 3 -> 2 -> 1)
+    el.floorsContainer.innerHTML = '';
+    const selectedCard = state.selectedCardIndex !== null ? state.hand[state.selectedCardIndex] : null;
+    const selectedGuest = state.selectedGuestIndex !== null ? state.lobby[state.selectedGuestIndex] : null;
+
+    [3, 2, 1].forEach(floorNum => {
+      const floorRow = document.createElement('div');
+      floorRow.className = 'floor-row';
+
+      const floorLabel = document.createElement('div');
+      floorLabel.className = 'floor-label';
+      floorLabel.innerHTML = `
+        <div class="floor-num">ชั้น ${floorNum}</div>
+        <div class="floor-bonus">${floorNum === 3 ? 'วิวสวย' : floorNum === 2 ? 'เงียบสงบ' : 'ใกล้ล็อบบี้'}</div>
+      `;
+      floorRow.appendChild(floorLabel);
+
+      const floorRooms = state.rooms.filter(r => r.floor === floorNum);
+      floorRooms.forEach(room => {
+        const slot = document.createElement('div');
+        slot.dataset.roomId = room.id;
+
+        const validTarget =
+          (selectedCard && isRoomValidForCard(room, selectedCard)) ||
+          (selectedGuest && isRoomValidForGuest(room, selectedGuest));
+
+        if (!room.type) {
+          slot.className = `room-slot empty ${validTarget ? 'target-valid' : ''}`;
+          slot.innerHTML = `
+            <div><strong>ห้อง ${room.label} (ว่าง)</strong></div>
+            <div style="font-size:0.75rem;margin-top:4px;">ใช้การ์ดสร้างห้องเพื่อเปิดบริการ</div>
+          `;
+        } else {
+          const rInfo = ROOM_TYPES[room.type];
+          slot.className = `room-slot ${room.dirty ? 'dirty' : ''} ${validTarget ? 'target-valid' : ''}`;
+
+          const starsText = '★'.repeat(rInfo.stars);
+          const occupantHtml = room.guest
+            ? `<div class="occupant-name">${room.guest.name}</div><div>เหลือ ${room.guest.nightsLeft} คืน</div>`
+            : `<div style="color:#9d8cb0;">ห้องว่างพร้อมรับแขก</div><div>${rInfo.desc}</div>`;
+
+          const statusHtml = room.dirty
+            ? `<span class="badge-dirty">DIRTY</span> <button class="clean-quick-btn" data-clean-id="${room.id}">✦ ล้าง ($${GAME_CONFIG.CLEAN_COST + (state.currentEvent?.cleanSurcharge || 0)})</button>`
+            : room.guest
+              ? `<span class="badge-clean">OCCUPIED</span>`
+              : `<span class="badge-clean">CLEAN</span>`;
+
+          slot.innerHTML = `
+            <div class="room-top">
+              <span class="room-name">${room.label} • ${rInfo.name}</span>
+              <span class="room-stars">${starsText}</span>
+            </div>
+            <div class="room-mid">
+              <div class="room-sprite-box">
+                <img src="${PixelSprites.room(rInfo.sprite, 3)}" alt="${rInfo.name}" />
+              </div>
+              <div class="room-occupant">${occupantHtml}</div>
+            </div>
+            <div class="room-bottom">
+              ${statusHtml}
+            </div>
+          `;
+        }
+
+        slot.addEventListener('click', (e) => {
+          const cleanBtn = e.target.closest('[data-clean-id]');
+          if (cleanBtn) {
+            e.stopPropagation();
+            quickCleanRoom(room.id);
+            return;
+          }
+          if (selectedCard) {
+            playCardOnRoom(state.selectedCardIndex, room.id);
+          } else if (selectedGuest) {
+            checkInGuest(state.selectedGuestIndex, room.id);
+          }
+        });
+
+        floorRow.appendChild(slot);
+      });
+
+      el.floorsContainer.appendChild(floorRow);
+    });
+
+    // Render Hand
+    el.handCards.innerHTML = '';
+    const freshUids = new Set(state.newlyDrawnUids);
+    state.newlyDrawnUids = [];
+    state.hand.forEach((card, idx) => {
+      const cardEl = document.createElement('div');
+      const isFresh = freshUids.has(card.uid);
+      cardEl.className = `play-card type-${card.category} ${state.selectedCardIndex === idx ? 'selected' : ''} ${isFresh ? 'card-newly-drawn' : ''}`;
+      const catLabel = card.category === 'room' ? 'ROOM' : card.category === 'staff' ? 'STAFF' : 'STRATEGY';
+      cardEl.innerHTML = `
+        <div>
+          <div class="card-cat-ribbon">${catLabel}</div>
+          <div class="card-top">
+            <span class="card-cost">♦ $${card.cost}</span>
+            <span class="card-ap">◈ ${card.ap} AP</span>
+          </div>
+          <div class="card-art">
+            <img src="${PixelSprites.cardIcon(card.icon, 3)}" alt="${card.title}" />
+          </div>
+          <div class="card-title">${card.title}</div>
+        </div>
+        <div class="card-desc">${card.desc}</div>
+      `;
+
+      cardEl.addEventListener('click', () => {
+        PixelAudio.click();
+        state.selectedGuestIndex = null;
+        if (state.selectedCardIndex === idx) {
+          if (card.target === 'global') {
+            playGlobalCard(idx);
+            return;
+          }
+          state.selectedCardIndex = null;
+        } else {
+          state.selectedCardIndex = idx;
+        }
+        render();
+      });
+
+      el.handCards.appendChild(cardEl);
+    });
+  }
+
+  // Event Listeners
+  el.btnDraw.addEventListener('click', () => {
+    if (state.ap < 1 || state.hand.length >= GAME_CONFIG.MAX_HAND) return;
+    state.ap -= 1;
+    drawCards(1);
+    PixelAudio.card();
+    addLog('จั่วการ์ดเพิ่ม 1 ใบ', 'normal');
+    render();
+  });
+
+  el.btnSellCard.addEventListener('click', () => {
+    if (state.soldCardToday || state.selectedCardIndex === null) return;
+    const cardIdx = state.selectedCardIndex;
+    const removed = state.hand[cardIdx];
+    animateCardPlay(cardIdx, document.querySelector('.discard-pile'), removed.title);
+    state.hand.splice(cardIdx, 1);
+    state.discard.push(removed);
+    state.gold += 10;
+    state.soldCardToday = true;
+    state.selectedCardIndex = null;
+    PixelAudio.coin();
+    addLog(`ขายการ์ด "${removed.title}" แลก +$10`, 'normal');
+    render();
+    bumpElement(document.querySelector('.discard-pile'), 'pile-bump');
+  });
+
+  // Setup Modal State & Helpers
+  let pendingDiff = 'normal';
+  let pendingDays = 10;
+
+  function updateSetupPreview() {
+    const preset = DIFFICULTY_PRESETS[pendingDiff] || DIFFICULTY_PRESETS.normal;
+    const goal = Math.round(pendingDays * preset.repPerDay);
+    el.setupPreview.innerHTML = `เป้าหมายรอบนี้ [${preset.label}]: สะสมชื่อเสียง <strong>${goal}★</strong> ภายใน <strong>${pendingDays} วัน</strong>`;
+  }
+
+  function openSetupModal() {
+    pendingDiff = state.difficulty;
+    pendingDays = state.maxDays;
+    el.setupDiffOptions.querySelectorAll('.setup-opt').forEach(b => {
+      b.classList.toggle('selected', b.dataset.diff === pendingDiff);
+    });
+    el.setupDaysOptions.querySelectorAll('.setup-opt').forEach(b => {
+      b.classList.toggle('selected', Number(b.dataset.days) === pendingDays);
+    });
+    updateSetupPreview();
+    el.modalSetup.classList.remove('hidden');
+  }
+
+  el.setupDiffOptions.querySelectorAll('.setup-opt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      PixelAudio.click();
+      pendingDiff = btn.dataset.diff;
+      el.setupDiffOptions.querySelectorAll('.setup-opt').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      updateSetupPreview();
+    });
+  });
+
+  el.setupDaysOptions.querySelectorAll('.setup-opt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      PixelAudio.click();
+      pendingDays = Number(btn.dataset.days);
+      el.setupDaysOptions.querySelectorAll('.setup-opt').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      updateSetupPreview();
+    });
+  });
+
+  el.btnLaunchGame.addEventListener('click', () => {
+    PixelAudio.checkin();
+    initGame(pendingDiff, pendingDays);
+  });
+  el.closeSetup.addEventListener('click', () => {
+    PixelAudio.click();
+    el.modalSetup.classList.add('hidden');
+  });
+
+  el.btnEndDay.addEventListener('click', endDay);
+  el.btnRestart.addEventListener('click', () => {
+    PixelAudio.click();
+    openSetupModal();
+  });
+  el.btnPlayAgain.addEventListener('click', () => {
+    PixelAudio.click();
+    el.modalGameover.classList.add('hidden');
+    openSetupModal();
+  });
+
+  el.btnRules.addEventListener('click', () => {
+    PixelAudio.click();
+    el.modalRules.classList.remove('hidden');
+  });
+  el.closeRules.addEventListener('click', () => {
+    PixelAudio.click();
+    el.modalRules.classList.add('hidden');
+  });
+  el.btnStartPlaying.addEventListener('click', () => {
+    PixelAudio.click();
+    el.modalRules.classList.add('hidden');
+  });
+
+  el.btnScoreboard.addEventListener('click', () => {
+    PixelAudio.click();
+    openScoreboard();
+  });
+  el.btnGameoverBoard.addEventListener('click', () => {
+    PixelAudio.click();
+    openScoreboard();
+  });
+  el.closeScoreboard.addEventListener('click', () => {
+    PixelAudio.click();
+    el.modalScoreboard.classList.add('hidden');
+  });
+  el.btnCloseScoreboard.addEventListener('click', () => {
+    PixelAudio.click();
+    el.modalScoreboard.classList.add('hidden');
+  });
+
+  el.btnSound.addEventListener('click', () => {
+    const on = PixelAudio.toggle();
+    el.btnSound.textContent = on ? '♪ เสียง: เปิด' : '✕ เสียง: ปิด';
+  });
+
+  // Initialize Brand Icon & Start Game
+  el.brandSprite.innerHTML = `<img src="${PixelSprites.hotelIcon(3)}" alt="Hotel" />`;
+  initGame();
+})();

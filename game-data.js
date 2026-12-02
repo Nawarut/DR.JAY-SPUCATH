@@ -1,0 +1,439 @@
+// Game Data & Balance for Grand Pixel Hotel
+const GAME_CONFIG = {
+  MAX_DAYS: 10,
+  TARGET_REP: 40,
+  BASE_AP: 3,
+  MAX_HAND: 6,
+  START_GOLD: 120,
+  START_REP: 5,
+  CLEAN_COST: 5,
+  UPKEEP_PER_ROOM: 4
+};
+
+const DIFFICULTY_PRESETS = {
+  easy: {
+    id: 'easy',
+    label: 'EASY',
+    startGold: 160,
+    baseAp: 4,
+    upkeep: 2,
+    repPerDay: 3.2,
+    vipBias: 0
+  },
+  normal: {
+    id: 'normal',
+    label: 'NORMAL',
+    startGold: 120,
+    baseAp: 3,
+    upkeep: 4,
+    repPerDay: 4.0,
+    vipBias: 0
+  },
+  hard: {
+    id: 'hard',
+    label: 'HARD',
+    startGold: 95,
+    baseAp: 3,
+    upkeep: 6,
+    repPerDay: 4.8,
+    vipBias: 1
+  }
+};
+
+const ROOM_TYPES = {
+  standard: {
+    id: 'standard',
+    name: 'ห้องมาตรฐาน',
+    stars: 1,
+    bonusGold: 0,
+    sprite: 'standard',
+    desc: 'ห้องพักเริ่มต้น 1★'
+  },
+  deluxe: {
+    id: 'deluxe',
+    name: 'ห้องดีลักซ์',
+    stars: 2,
+    bonusGold: 8,
+    sprite: 'deluxe',
+    desc: 'ห้องหรู 2★ (+$8/คืน)'
+  },
+  suite: {
+    id: 'suite',
+    name: 'เพนท์เฮาส์สวีท',
+    stars: 3,
+    bonusGold: 18,
+    sprite: 'suite',
+    desc: 'ห้องระดับท็อป 3★ (+$18/คืน)'
+  },
+  spa: {
+    id: 'spa',
+    name: 'ห้องสปารีสอร์ท',
+    stars: 2,
+    bonusGold: 10,
+    bonusRep: 1,
+    sprite: 'spa',
+    desc: 'ห้องสปา 2★ (+$10/คืน, +1★ เมื่อเช็กเอาท์)'
+  }
+};
+
+const GUEST_POOL = [
+  {
+    type: 'backpacker',
+    name: 'แบ็คแพ็คเกอร์',
+    minStars: 1,
+    nights: 1,
+    goldPerNight: 22,
+    repReward: 2,
+    tag: '1★+ | 1 คืน'
+  },
+  {
+    type: 'tourist',
+    name: 'นักท่องเที่ยว',
+    minStars: 1,
+    nights: 2,
+    goldPerNight: 28,
+    repReward: 3,
+    tag: '1★+ | 2 คืน'
+  },
+  {
+    type: 'business',
+    name: 'นักธุรกิจ',
+    minStars: 2,
+    nights: 2,
+    goldPerNight: 42,
+    repReward: 4,
+    tag: '2★+ | จ่ายหนัก'
+  },
+  {
+    type: 'honeymoon',
+    name: 'คู่รักฮันนีมูน',
+    minStars: 2,
+    nights: 3,
+    goldPerNight: 38,
+    repReward: 6,
+    tag: '2★+ | ชื่อเสียงสูง'
+  },
+  {
+    type: 'critic',
+    name: 'นักวิจารณ์โรงแรม',
+    minStars: 2,
+    nights: 1,
+    goldPerNight: 25,
+    repReward: 7,
+    tag: '2★+ | ★ มหาศาล'
+  },
+  {
+    type: 'vip',
+    name: 'เซเลบ VIP',
+    minStars: 3,
+    nights: 2,
+    goldPerNight: 65,
+    repReward: 8,
+    tag: '3★ เท่านั้น | VIP'
+  }
+];
+
+// Card Types:
+// target: 'empty_room' | 'any_room' | 'dirty_room' | 'occupied_room' | 'global'
+const CARD_TEMPLATES = [
+  {
+    id: 'build_standard',
+    title: 'สร้างห้องมาตรฐาน',
+    category: 'room',
+    icon: 'room',
+    cost: 35,
+    ap: 1,
+    target: 'empty_room',
+    roomType: 'standard',
+    desc: 'สร้างห้อง 1★ บนช่องว่าง'
+  },
+  {
+    id: 'build_deluxe',
+    title: 'สร้าง/อัปเกรด ดีลักซ์',
+    category: 'room',
+    icon: 'room',
+    cost: 55,
+    ap: 1,
+    target: 'build_or_upgrade_2',
+    roomType: 'deluxe',
+    desc: 'สร้างห้อง 2★ หรืออัปเกรดห้อง 1★'
+  },
+  {
+    id: 'build_spa',
+    title: 'สร้างห้องสปา 2★',
+    category: 'room',
+    icon: 'room',
+    cost: 60,
+    ap: 1,
+    target: 'build_or_upgrade_2',
+    roomType: 'spa',
+    desc: 'สร้างห้องสปา 2★ (+1★ เมื่อแขกออก)'
+  },
+  {
+    id: 'upgrade_suite',
+    title: 'อัปเกรดเพนท์เฮาส์',
+    category: 'room',
+    icon: 'room',
+    cost: 80,
+    ap: 1,
+    target: 'upgrade_3',
+    roomType: 'suite',
+    desc: 'อัปเกรดห้อง 1★/2★ เป็นสวีท 3★'
+  },
+  {
+    id: 'staff_maid',
+    title: 'ทีมแม่บ้านมือโปร',
+    category: 'staff',
+    icon: 'maid',
+    cost: 10,
+    ap: 0,
+    target: 'global',
+    effect: 'clean_all',
+    desc: 'ทำความสะอาดทุกห้องในโรงแรมทันที (0 AP)'
+  },
+  {
+    id: 'staff_chef',
+    title: 'เชฟเสิร์ฟรูมเซอร์วิส',
+    category: 'staff',
+    icon: 'chef',
+    cost: 15,
+    ap: 1,
+    target: 'occupied_room',
+    effect: 'pamper_guest',
+    desc: 'แขกในห้องพอใจ: +$25 และ +2★ ทันที'
+  },
+  {
+    id: 'staff_concierge',
+    title: 'พนักงานต้อนรับดีเด่น',
+    category: 'staff',
+    icon: 'strategy',
+    cost: 10,
+    ap: 0,
+    target: 'global',
+    effect: 'gain_ap',
+    desc: 'เพิ่ม +2 AP ในเทิร์นนี้ และจั่วการ์ด 1 ใบ'
+  },
+  {
+    id: 'strat_promo',
+    title: 'แคมเปญโปรโมทโรงแรม',
+    category: 'strategy',
+    icon: 'strategy',
+    cost: 25,
+    ap: 1,
+    target: 'global',
+    effect: 'gain_rep_4',
+    desc: 'เพิ่มชื่อเสียง +4★ ทันที'
+  },
+  {
+    id: 'strat_vip_invite',
+    title: 'เชิญแขก VIP ด่วน',
+    category: 'strategy',
+    icon: 'strategy',
+    cost: 15,
+    ap: 0,
+    target: 'global',
+    effect: 'summon_vip',
+    desc: 'เรียกแขกคุณภาพสูง 1 คนมาที่ล็อบบี้ (0 AP)'
+  },
+  {
+    id: 'strat_express_checkout',
+    title: 'บริการฟาสต์แทร็ก',
+    category: 'strategy',
+    icon: 'chef',
+    cost: 0,
+    ap: 0,
+    target: 'global',
+    effect: 'bonus_gold_30',
+    desc: 'รับเงินทุนหมุนเวียน +$30 ทันที (0 AP)'
+  }
+];
+
+const DECK_RECIPE = [
+  { id: 'build_standard', count: 3 },
+  { id: 'build_deluxe', count: 4 },
+  { id: 'build_spa', count: 2 },
+  { id: 'upgrade_suite', count: 3 },
+  { id: 'staff_maid', count: 3 },
+  { id: 'staff_chef', count: 3 },
+  { id: 'staff_concierge', count: 2 },
+  { id: 'strat_promo', count: 2 },
+  { id: 'strat_vip_invite', count: 2 },
+  { id: 'strat_express_checkout', count: 2 }
+];
+
+const DAILY_EVENTS = [
+  {
+    id: 'festival',
+    title: '✦ เทศกาลประจำเมือง',
+    desc: 'นักท่องเที่ยวคึกคัก: วันนี้แขกทุกคนจ่ายทิปเพิ่ม +$10/คืน',
+    type: 'good',
+    goldBonusPerGuest: 10
+  },
+  {
+    id: 'sunny',
+    title: '◈ วันฟ้าใสอากาศดี',
+    desc: 'บรรยากาศสดชื่น: ได้รับ +1 AP พิเศษในวันนี้',
+    type: 'good',
+    apBonus: 1
+  },
+  {
+    id: 'pipe_leak',
+    title: '▲ ท่อน้ำซึมเล็กน้อย',
+    desc: 'ต้องซ่อมแซมด่วน: ห้องว่าง 1 ห้องกลายเป็นสกปรก',
+    type: 'bad',
+    dirtyOne: true
+  },
+  {
+    id: 'influencer',
+    title: '★ บล็อกเกอร์รีวิวโรงแรม',
+    desc: 'มีกระแสบนโซเชียล: รับชื่อเสียง +2★ ทันที',
+    type: 'good',
+    repBonus: 2
+  },
+  {
+    id: 'rainstorm',
+    title: '❖ พายุฝนกระหน่ำ',
+    desc: 'แขกอยากพักผ่อนเงียบๆ: การทำความสะอาดวันนี้มีค่าใช้จ่าย +$5',
+    type: 'warn',
+    cleanSurcharge: 5
+  },
+  {
+    id: 'calm_day',
+    title: '■ วันบริการปกติ',
+    desc: 'ทุกอย่างราบรื่น ไม่มีเหตุการณ์พิเศษในวันนี้',
+    type: 'neutral'
+  }
+];
+
+const SPECIAL_EVENTS = [
+  {
+    id: 'film_crew',
+    tag: 'SPECIAL ENCOUNTER',
+    title: '❖ กองถ่ายภาพยนตร์ขอเช่าล็อบบี้',
+    desc: 'ผู้กำกับชื่อดังอยากใช้โรงแรมของคุณถ่ายทำฉากสำคัญในวันนี้',
+    choices: [
+      {
+        label: '▸ รับงานถ่ายทำ (-1 AP วันนี้)',
+        sub: 'ได้รับค่าเช่าสถานที่ +$55 และชื่อเสียง +3★',
+        minGold: 0,
+        apDelta: -1,
+        goldDelta: 55,
+        repDelta: 3,
+        drawCards: 0
+      },
+      {
+        label: '▸ ปฏิเสธเพื่อดูแลแขกประจำ',
+        sub: 'บริการคล่องตัว: ได้รับ +1 AP และ +1★',
+        minGold: 0,
+        apDelta: 1,
+        goldDelta: 0,
+        repDelta: 1,
+        drawCards: 0
+      }
+    ]
+  },
+  {
+    id: 'vip_gala',
+    tag: 'VIP OPPORTUNITY',
+    title: '★ แขก VIP ขอจัดงานเลี้ยงฉลอง',
+    desc: 'แขกกระเป๋าหนักต้องการจัดงานปาร์ตี้ส่วนตัวที่โรงแรมคืนนี้',
+    choices: [
+      {
+        label: '▸ จัดงานระดับพรีเมียม (จ่าย $40)',
+        sub: 'รับชื่อเสียง +6★ และจั่วการ์ดกลยุทธ์ 1 ใบ',
+        minGold: 40,
+        apDelta: 0,
+        goldDelta: -40,
+        repDelta: 6,
+        drawCards: 1
+      },
+      {
+        label: '▸ จัดแบบเรียบง่าย (ฟรี)',
+        sub: 'ประหยัดงบ: รับชื่อเสียง +2★',
+        minGold: 0,
+        apDelta: 0,
+        goldDelta: 0,
+        repDelta: 2,
+        drawCards: 0
+      }
+    ]
+  },
+  {
+    id: 'power_issue',
+    tag: 'CRISIS EVENT',
+    title: '▲ ระบบไฟฟ้าชั้นบนขัดข้อง',
+    desc: 'ไฟสำรองทำงานชั่วคราว ต้องรีบจัดการก่อนแขกจะไม่พอใจ',
+    choices: [
+      {
+        label: '▸ จ้างช่างไฟด่วน (จ่าย $25)',
+        sub: 'แก้ไขทันที ไม่มีผลกระทบต่อ AP',
+        minGold: 25,
+        apDelta: 0,
+        goldDelta: -25,
+        repDelta: 0,
+        drawCards: 0
+      },
+      {
+        label: '▸ ลงมือซ่อมเอง (-1 AP วันนี้)',
+        sub: 'ประหยัดเงิน แต่เสียเวลาทำงาน 1 AP',
+        minGold: 0,
+        apDelta: -1,
+        goldDelta: 0,
+        repDelta: 0,
+        drawCards: 0
+      }
+    ]
+  },
+  {
+    id: 'investor_offer',
+    tag: 'BUSINESS DEAL',
+    title: '♦ นักลงทุนเสนองบรีโนเวท',
+    desc: 'นักลงทุนสนใจขยายโรงแรมของคุณ และพร้อมอัดฉีดเงินสดทันที',
+    choices: [
+      {
+        label: '▸ รับเงินทุนเร่งด่วน (+$60)',
+        sub: 'ได้เงินสด +$60 แต่เสีย -2★ จากงานก่อสร้าง',
+        minGold: 0,
+        apDelta: 0,
+        goldDelta: 60,
+        repDelta: -2,
+        drawCards: 0
+      },
+      {
+        label: '▸ รักษาความสงบของแขก',
+        sub: 'แขกประทับใจ: รับ +2★ และจั่วการ์ด 1 ใบ',
+        minGold: 0,
+        apDelta: 0,
+        goldDelta: 0,
+        repDelta: 2,
+        drawCards: 1
+      }
+    ]
+  },
+  {
+    id: 'culinary_fest',
+    tag: 'FESTIVAL EVENT',
+    title: '✦ เทศกาลอาหารนานาชาติ',
+    desc: 'หน้าโรงแรมมีงานเทศกาลอาหาร คึกคักเป็นพิเศษ!',
+    choices: [
+      {
+        label: '▸ ออกบูธอาหารของโรงแรม (จ่าย $20)',
+        sub: 'ขายดีมาก: ได้คืน +$45 และชื่อเสียง +4★',
+        minGold: 20,
+        apDelta: 0,
+        goldDelta: 25,
+        repDelta: 4,
+        drawCards: 0
+      },
+      {
+        label: '▸ แจกคูปองต้อนรับแขก (ฟรี)',
+        sub: 'รับ +1 AP และ +1★ ทันที',
+        minGold: 0,
+        apDelta: 1,
+        goldDelta: 0,
+        repDelta: 1,
+        drawCards: 0
+      }
+    ]
+  }
+];

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Grand Pixel Hotel — เกมบอร์ดการ์ดบริหารโรงแรมพิกเซล</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="tabletop-frame">
+    <div id="game-shell">
+      <!-- TOP HUD -->
+      <header class="hud-bar wood-panel">
+        <div class="hud-brand">
+          <div class="brand-icon" id="brand-sprite"></div>
+          <div>
+            <h1 class="brand-title">GRAND PIXEL HOTEL</h1>
+            <p class="brand-sub">TABLETOP CARD &amp; BOARD GAME</p>
+          </div>
+        </div>
+
+        <div class="hud-stats">
+          <div class="token-pill token-gold" title="เงินทุนโรงแรม">
+            <span class="token-sym">♦</span>
+            <div>
+              <span class="stat-label">GOLD</span>
+              <span class="stat-val" id="hud-gold">$120</span>
+            </div>
+          </div>
+          <div class="token-pill token-rep" title="คะแนนชื่อเสียง (เป้าหมาย 40★)">
+            <span class="token-sym">★</span>
+            <div>
+              <span class="stat-label">REP</span>
+              <span class="stat-val" id="hud-rep">5 / 40</span>
+            </div>
+          </div>
+          <div class="token-pill token-ap" title="แต้มการกระทำ (Action Points)">
+            <span class="token-sym">◈</span>
+            <div>
+              <span class="stat-label">AP</span>
+              <span class="stat-val" id="hud-ap">3 / 3</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button class="pixel-btn btn-secondary" id="btn-scoreboard" title="ดูบอร์ดคะแนนแต่ละตา">◈ บอร์ดคะแนน</button>
+          <button class="pixel-btn btn-secondary" id="btn-rules" title="กติกาและวิธีเล่น">? กติกา</button>
+          <button class="pixel-btn btn-secondary" id="btn-sound" title="เปิด/ปิดเสียง 8-bit">♪ เสียง: เปิด</button>
+          <button class="pixel-btn btn-danger" id="btn-restart" title="ตั้งค่าและเริ่มเกมใหม่">⚙ เกมใหม่</button>
+        </div>
+      </header>
+
+      <!-- BOARD GAME ROUND TRACK -->
+      <section class="round-track-bar wood-panel">
+        <div class="track-title">
+          <span>ROUND TRACK • <em id="hud-diff">NORMAL</em></span>
+          <strong id="hud-day">DAY 1 / 10</strong>
+        </div>
+        <div class="day-track" id="day-track">
+          <!-- 10 spaces rendered by JS -->
+        </div>
+      </section>
+
+      <!-- MAIN TABLETOP BOARD -->
+      <main class="board-layout">
+        <!-- LEFT COLUMN: EVENT CARD + LOBBY TRACK + CHRONICLE -->
+        <aside class="left-panel">
+          <!-- DAILY EVENT CARD -->
+          <section class="board-mat event-panel">
+            <div class="panel-header">
+              <span>❖ การ์ดเหตุการณ์ (EVENT)</span>
+              <span class="phase-badge" id="phase-badge">ACTION</span>
+            </div>
+            <div class="tabletop-event-card" id="event-box">
+              <div class="event-card-stripe">DAILY EVENT</div>
+              <div class="event-title" id="event-title">ยินดีต้อนรับสู่โรงแรม</div>
+              <div class="event-desc" id="event-desc">กำลังเตรียมเปิดรับแขกวันแรก...</div>
+            </div>
+          </section>
+
+          <!-- LOBBY GUEST QUEUE -->
+          <section class="board-mat lobby-panel">
+            <div class="panel-header">
+              <span>▸ ล็อบบี้: แขกรอเช็กอิน</span>
+              <span class="sub-hint" id="lobby-count">0 คน</span>
+            </div>
+            <p class="instruction-hint" id="lobby-hint">คลิกการ์ดแขก แล้วคลิกห้องว่างที่ไฮไลต์เพื่อเช็กอิน (1 AP)</p>
+            <div class="lobby-queue" id="lobby-queue">
+              <!-- Guest tiles rendered here -->
+            </div>
+          </section>
+
+          <!-- ACTIVITY LOG -->
+          <section class="board-mat log-panel">
+            <div class="panel-header">
+              <span>■ บันทึกกระดาน</span>
+            </div>
+            <div class="log-list" id="log-list"></div>
+          </section>
+        </aside>
+
+        <!-- CENTER/RIGHT: HOTEL TABLEAU BOARD + CARD PILES & HAND -->
+        <section class="center-panel">
+          <!-- HOTEL BUILDING TABLEAU (3 FLOORS, 6 ROOMS) -->
+          <div class="board-mat hotel-board">
+            <div class="hotel-roof">
+              <div class="roof-sign">★ GRAND PIXEL HOTEL ★</div>
+              <div class="hotel-goal-bar">
+                <span>เป้าหมาย 5 ดาว:</span>
+                <div class="progress-track">
+                  <div class="progress-fill" id="rep-progress" style="width: 12%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="floors-container" id="floors-container">
+              <!-- 3 Floors rendered by JS -->
+            </div>
+
+            <!-- TURN CONTROLS -->
+            <div class="turn-bar">
+              <div class="selection-status" id="selection-status">
+                เลือกการ์ดในมือ หรือคลิกการ์ดแขกในล็อบบี้เพื่อดำเนินการ
+              </div>
+              <div class="turn-buttons">
+                <button class="pixel-btn btn-secondary" id="btn-draw" title="จั่วการ์ด 1 ใบ (1 AP)">+ จั่วการ์ด (1 AP)</button>
+                <button class="pixel-btn btn-gold" id="btn-end-day">▸ จบวัน / สรุปยอด</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD TABLE: DECK PILE + HAND + DISCARD PILE -->
+          <div class="board-mat hand-panel">
+            <div class="panel-header">
+              <span>♠ การ์ดในมือ (<span id="hand-count">0</span>/6)</span>
+              <div class="deck-stats">
+                <button class="pixel-btn btn-tiny" id="btn-sell-card" title="เลือกการ์ดแล้วกดขายทิ้งแลก $10 (ฟรี 1 ครั้ง/วัน)">♦ ขายการ์ดที่เลือก (+$10)</button>
+              </div>
+            </div>
+
+            <div class="card-table-row">
+              <!-- PHYSICAL DECK PILE -->
+              <div class="card-pile deck-pile" title="กองจั่วการ์ด">
+                <div class="pile-card-back">
+                  <span class="pile-emblem">★</span>
+                  <span class="pile-label">DECK</span>
+                  <strong class="pile-count" id="deck-count">0</strong>
+                </div>
+              </div>
+
+              <!-- HAND CARDS -->
+              <div class="hand-cards" id="hand-cards">
+                <!-- Cards rendered here -->
+              </div>
+
+              <!-- PHYSICAL DISCARD PILE -->
+              <div class="card-pile discard-pile" title="กองทิ้งการ์ด">
+                <div class="pile-card-discard">
+                  <span class="pile-emblem">✕</span>
+                  <span class="pile-label">DISCARD</span>
+                  <strong class="pile-count" id="discard-count">0</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- HOW TO PLAY MODAL -->
+  <div class="modal-backdrop hidden" id="modal-rules">
+    <div class="pixel-box modal-box">
+      <div class="modal-header">
+        <h2>? กติกาและวิธีเล่น: Grand Pixel Hotel</h2>
+        <button class="pixel-btn btn-tiny btn-danger" id="close-rules">✕</button>
+      </div>
+      <div class="modal-body rules-content">
+        <div class="rule-block">
+          <h3>★ เป้าหมายของเกม</h3>
+          <p>บริหารโรงแรมพิกเซลของคุณให้ครบ <strong>10 วัน</strong> บนรางเดินหมาก โดยสะสม <strong>ชื่อเสียง (REP ★) ให้ถึง 40★</strong> และไม่ให้เงินติดลบ</p>
+        </div>
+
+        <div class="rule-block">
+          <h3>▸ ลำดับการเล่นใน 1 วัน</h3>
+          <ol>
+            <li><strong>เปิดการ์ดเหตุการณ์ (Event):</strong> สุ่มเหตุการณ์ประจำวัน ซึ่งอาจให้โบนัสหรือสร้างปัญหาให้โรงแรม</li>
+            <li><strong>แขกมาถึง (Check-in Queue):</strong> แขกใหม่ 2–3 คนจะมารอที่ล็อบบี้พร้อมเงื่อนไขระดับห้อง</li>
+            <li><strong>ช่วงลงมือทำ (Action Phase - 3 AP):</strong> ใช้แต้ม AP เพื่อเช็กอินแขก, เล่นการ์ดจากมือ, ทำความสะอาดห้อง หรือจั่วการ์ดเพิ่ม</li>
+            <li><strong>สรุปยอดกลางคืน (Night Settlement):</strong> แขกที่พักอยู่จ่ายค่าห้อง, ลดจำนวนคืนที่เหลือ, แขกที่ครบกำหนดเช็กเอาท์จะมอบ <strong>★</strong> และทำให้ห้องนั้น <strong>สกปรก (DIRTY)</strong></li>
+          </ol>
+        </div>
+
+        <div class="rule-block">
+          <h3>♠ ประเภทการ์ด &amp; การกระทำ</h3>
+          <ul>
+            <li><strong>[ROOM] สร้าง/อัปเกรดห้อง:</strong> วางลงบนช่องว่างเพื่อสร้างห้องใหม่ หรือวางทับห้องเดิมเพื่ออัปเกรด (1★ → 2★ → 3★)</li>
+            <li><strong>[STAFF] พนักงาน &amp; บริการ:</strong> แม่บ้านทำความสะอาดห้อง, เชฟเสิร์ฟอาหารเพิ่มความพอใจแขก, พนักงานต้อนรับเพิ่ม AP</li>
+            <li><strong>[STRATEGY] กลยุทธ์ &amp; โปรโมชั่น:</strong> เรียกแขก VIP, โฆษณาเพิ่มชื่อเสียง ★ หรือรับเงินทุนหมุนเวียน</li>
+            <li><strong>ทำความสะอาดด่วน:</strong> คลิกปุ่มทำความสะอาดบนห้องที่สกปรก (ใช้ 1 AP + $5)</li>
+            <li><strong>ขายการ์ด:</strong> ทิ้งการ์ด 1 ใบเพื่อรับ $10 (ฟรี ไม่เสีย AP, จำกัด 1 ครั้ง/วัน)</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="pixel-btn btn-gold" id="btn-start-playing">▸ เริ่มบริหารโรงแรม</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER / VICTORY MODAL -->
+  <div class="modal-backdrop hidden" id="modal-gameover">
+    <div class="pixel-box modal-box gameover-box">
+      <div class="modal-header">
+        <h2 id="gameover-title">★ สรุปผลการบริหารโรงแรม</h2>
+      </div>
+      <div class="modal-body gameover-body">
+        <div class="rank-badge" id="gameover-rank">S</div>
+        <p id="gameover-msg">โรงแรมของคุณโด่งดังไปทั่วโลก!</p>
+        <div class="gameover-stats">
+          <div>ชื่อเสียงรวม: <strong id="final-rep">0 ★</strong></div>
+          <div>เงินคงเหลือ: <strong id="final-gold">$0</strong></div>
+          <div>จำนวนวัน: <strong id="final-days">10 วัน</strong></div>
+          <div>แขกที่ให้บริการ: <strong id="final-guests">0 คน</strong></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="gap: 8px;">
+        <button class="pixel-btn btn-secondary" id="btn-gameover-board">◈ ดูบอร์ดคะแนน</button>
+        <button class="pixel-btn btn-gold" id="btn-play-again">↺ เล่นใหม่อีกครั้ง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCOREBOARD MODAL -->
+  <div class="modal-backdrop hidden" id="modal-scoreboard">
+    <div class="pixel-box modal-box scoreboard-modal">
+      <div class="modal-header">
+        <h2>◈ บอร์ดคะแนนแต่ละตา &amp; สถิติโรงแรม</h2>
+        <button class="pixel-btn btn-tiny btn-danger" id="close-scoreboard">✕</button>
+      </div>
+      <div class="modal-body scoreboard-body">
+        <div class="score-summary-cards">
+          <div class="score-mini-box">
+            <span class="mini-label">คะแนนรวมรอบนี้</span>
+            <strong class="mini-val" id="sb-total-score">0</strong>
+          </div>
+          <div class="score-mini-box">
+            <span class="mini-label">เกรดเฉลี่ยรายวัน</span>
+            <strong class="mini-val" id="sb-avg-grade">-</strong>
+          </div>
+          <div class="score-mini-box">
+            <span class="mini-label">สถิติสูงสุด (High Score)</span>
+            <strong class="mini-val" id="sb-high-score">0</strong>
+          </div>
+        </div>
+
+        <div class="score-section">
+          <h3>▲ กราฟผลงานรายวัน (กำไร &amp; ชื่อเสียง)</h3>
+          <div class="pixel-chart" id="sb-chart">
+            <div class="chart-empty">ยังไม่มีข้อมูลรายวัน (จบวันแรกเพื่อดูผลคะแนน)</div>
+          </div>
+        </div>
+
+        <div class="score-section">
+          <h3>■ ตารางคะแนนแต่ละตา (Day-by-Day)</h3>
+          <div class="score-table-wrap">
+            <table class="score-table">
+              <thead>
+                <tr>
+                  <th>วัน</th>
+                  <th>รายรับ</th>
+                  <th>ค่าดูแล</th>
+                  <th>สุทธิ</th>
+                  <th>ชื่อเสียง</th>
+                  <th>เช็กเอาท์</th>
+                  <th>คะแนนตา</th>
+                  <th>เกรด</th>
+                </tr>
+              </thead>
+              <tbody id="sb-table-body">
+                <tr><td colspan="8" style="text-align:center;color:#8f7ba3;">ยังไม่มีบันทึกคะแนน</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="score-section">
+          <h3>★ ประวัติสถิติสูงสุด (Top 5 Runs)</h3>
+          <div class="hall-of-fame" id="sb-hall-of-fame">
+            <div style="color:#8f7ba3;font-size:0.82rem;">เล่นจบ 10 วันเพื่อบันทึกสถิติลงบอร์ด!</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="pixel-btn btn-gold" id="btn-close-scoreboard">ปิดบอร์ดคะแนน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME SETUP MODAL (DIFFICULTY & DAYS) -->
+  <div class="modal-backdrop hidden" id="modal-setup">
+    <div class="pixel-box modal-box setup-modal">
+      <div class="modal-header">
+        <h2>⚙ ตั้งค่ากระดานเกม (Game Setup)</h2>
+        <button class="pixel-btn btn-tiny btn-danger" id="close-setup">✕</button>
+      </div>
+      <div class="modal-body setup-body">
+        <div class="setup-group">
+          <h3>◈ เลือกระดับความยาก (Difficulty)</h3>
+          <div class="setup-options" id="setup-diff-options">
+            <button class="setup-opt" data-diff="easy">
+              <strong>EASY • สบายๆ</strong>
+              <span>ทุน $160 | 4 AP/วัน | ค่าดูแล $2/ห้อง</span>
+            </button>
+            <button class="setup-opt selected" data-diff="normal">
+              <strong>NORMAL • มาตรฐาน</strong>
+              <span>ทุน $120 | 3 AP/วัน | ค่าดูแล $4/ห้อง</span>
+            </button>
+            <button class="setup-opt" data-diff="hard">
+              <strong>HARD • ท้าทาย</strong>
+              <span>ทุน $95 | 3 AP/วัน | ค่าดูแล $6/ห้อง</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="setup-group">
+          <h3>▲ เลือกจำนวนวันที่จะเล่น (Duration)</h3>
+          <div class="setup-options setup-days-grid" id="setup-days-options">
+            <button class="setup-opt" data-days="7">
+              <strong>7 วัน</strong>
+              <span>เกมเร็ว</span>
+            </button>
+            <button class="setup-opt selected" data-days="10">
+              <strong>10 วัน</strong>
+              <span>มาตรฐาน</span>
+            </button>
+            <button class="setup-opt" data-days="14">
+              <strong>14 วัน</strong>
+              <span>กลาง-ยาว</span>
+            </button>
+            <button class="setup-opt" data-days="20">
+              <strong>20 วัน</strong>
+              <span>แคมเปญใหญ่</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="setup-preview" id="setup-preview">
+          เป้าหมายรอบนี้: สะสมชื่อเสียง <strong>40★</strong> ภายใน <strong>10 วัน</strong>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="pixel-btn btn-gold" id="btn-launch-game">▸ เริ่มเกมตามการตั้งค่านี้</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SPECIAL EVENT MODAL (INTERACTIVE CHOICE) -->
+  <div class="modal-backdrop hidden" id="modal-special-event">
+    <div class="pixel-box modal-box special-event-modal">
+      <div class="modal-header">
+        <h2>❖ อีเวนต์พิเศษประจำวัน!</h2>
+      </div>
+      <div class="modal-body special-event-body">
+        <div class="special-event-card">
+          <div class="special-tag" id="se-tag">SPECIAL ENCOUNTER</div>
+          <h3 id="se-title">ชื่ออีเวนต์พิเศษ</h3>
+          <p id="se-desc">รายละเอียดสถานการณ์พิเศษ...</p>
+        </div>
+        <div class="special-choices" id="se-choices">
+          <!-- Choice buttons rendered by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING FX LAYER -->
+  <div id="fx-layer"></div>
+
+  <script src="audio.js"></script>
+  <script src="pixel-art.js"></script>
+  <script src="game-data.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
