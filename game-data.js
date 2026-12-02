@@ -17,25 +17,43 @@ const DIFFICULTY_PRESETS = {
     startGold: 160,
     baseAp: 4,
     upkeep: 2,
+    cleanCost: 5,
+    startRooms: 2,
+    drawPerDay: 2,
+    lobbyPenalty: 1,
+    allGuestPenalty: false,
+    badEventChance: 0.2,
     repPerDay: 3.2,
     vipBias: 0
   },
   normal: {
     id: 'normal',
     label: 'NORMAL',
-    startGold: 120,
+    startGold: 100,
     baseAp: 3,
-    upkeep: 4,
-    repPerDay: 4.0,
-    vipBias: 0
+    upkeep: 6,
+    cleanCost: 8,
+    startRooms: 2,
+    drawPerDay: 2,
+    lobbyPenalty: 2,
+    allGuestPenalty: false,
+    badEventChance: 0.4,
+    repPerDay: 4.8,
+    vipBias: 0.25
   },
   hard: {
     id: 'hard',
     label: 'HARD',
-    startGold: 95,
+    startGold: 70,
     baseAp: 3,
-    upkeep: 6,
-    repPerDay: 4.8,
+    upkeep: 9,
+    cleanCost: 10,
+    startRooms: 1,
+    drawPerDay: 1,
+    lobbyPenalty: 2,
+    allGuestPenalty: true,
+    badEventChance: 0.58,
+    repPerDay: 6.0,
     vipBias: 1
   }
 };
@@ -82,7 +100,7 @@ const GUEST_POOL = [
     name: 'แบ็คแพ็คเกอร์',
     minStars: 1,
     nights: 1,
-    goldPerNight: 22,
+    goldPerNight: 16,
     repReward: 2,
     tag: '1★+ | 1 คืน'
   },
@@ -91,7 +109,7 @@ const GUEST_POOL = [
     name: 'นักท่องเที่ยว',
     minStars: 1,
     nights: 2,
-    goldPerNight: 28,
+    goldPerNight: 22,
     repReward: 3,
     tag: '1★+ | 2 คืน'
   },
@@ -100,7 +118,7 @@ const GUEST_POOL = [
     name: 'นักธุรกิจ',
     minStars: 2,
     nights: 2,
-    goldPerNight: 42,
+    goldPerNight: 34,
     repReward: 4,
     tag: '2★+ | จ่ายหนัก'
   },
@@ -109,7 +127,7 @@ const GUEST_POOL = [
     name: 'คู่รักฮันนีมูน',
     minStars: 2,
     nights: 3,
-    goldPerNight: 38,
+    goldPerNight: 32,
     repReward: 6,
     tag: '2★+ | ชื่อเสียงสูง'
   },
@@ -118,7 +136,7 @@ const GUEST_POOL = [
     name: 'นักวิจารณ์โรงแรม',
     minStars: 2,
     nights: 1,
-    goldPerNight: 25,
+    goldPerNight: 18,
     repReward: 7,
     tag: '2★+ | ★ มหาศาล'
   },
@@ -127,7 +145,7 @@ const GUEST_POOL = [
     name: 'เซเลบ VIP',
     minStars: 3,
     nights: 2,
-    goldPerNight: 65,
+    goldPerNight: 54,
     repReward: 8,
     tag: '3★ เท่านั้น | VIP'
   }
@@ -207,11 +225,11 @@ const CARD_TEMPLATES = [
     title: 'พนักงานต้อนรับดีเด่น',
     category: 'staff',
     icon: 'strategy',
-    cost: 10,
+    cost: 18,
     ap: 0,
     target: 'global',
     effect: 'gain_ap',
-    desc: 'เพิ่ม +2 AP ในเทิร์นนี้ และจั่วการ์ด 1 ใบ'
+    desc: 'เพิ่ม +1 AP ในเทิร์นนี้ และจั่วการ์ด 1 ใบ'
   },
   {
     id: 'strat_promo',
@@ -243,8 +261,8 @@ const CARD_TEMPLATES = [
     cost: 0,
     ap: 0,
     target: 'global',
-    effect: 'bonus_gold_30',
-    desc: 'รับเงินทุนหมุนเวียน +$30 ทันที (0 AP)'
+    effect: 'bonus_gold_20',
+    desc: 'รับเงินทุนหมุนเวียน +$20 ทันที (0 AP)'
   }
 ];
 
@@ -296,6 +314,50 @@ const DAILY_EVENTS = [
     desc: 'แขกอยากพักผ่อนเงียบๆ: การทำความสะอาดวันนี้มีค่าใช้จ่าย +$5',
     type: 'warn',
     cleanSurcharge: 5
+  },
+  {
+    id: 'inspection',
+    title: '▲ ตรวจมาตรฐานความสะอาด',
+    desc: 'ผู้ตรวจมาเยือน: ห้องที่ยังสกปรกอยู่จะหักชื่อเสียงห้องละ -1★',
+    type: 'bad',
+    dirtyPenalty: 1
+  },
+  {
+    id: 'tax_audit',
+    title: '♦ ค่าบำรุงระบบโรงแรม',
+    desc: 'มีค่าตรวจเช็กความปลอดภัยประจำรอบ: เสียเงิน -$15 ทันที',
+    type: 'bad',
+    goldPenalty: 15
+  },
+  {
+    id: 'heatwave',
+    title: '▲ คลื่นความร้อนถล่ม',
+    desc: 'แอร์ทำงานหนัก: เสียค่าไฟเพิ่ม -$12 และทำความสะอาดแพงขึ้น +$4',
+    type: 'bad',
+    goldPenalty: 12,
+    cleanSurcharge: 4
+  },
+  {
+    id: 'water_shortage',
+    title: '✕ แรงดันน้ำประปาตก',
+    desc: 'ต้องใช้น้ำสำรอง: วันนี้ค่าทำความสะอาดห้องเพิ่ม +$7',
+    type: 'warn',
+    cleanSurcharge: 7
+  },
+  {
+    id: 'snowstorm',
+    title: '❖ ลมหนาวพัดผ่านเมือง',
+    desc: 'แขกชอบห้องอุ่น: ห้องระดับ 2★+ จ่ายทิปเพิ่ม +$8/คืน (ห้อง 1★ -$4)',
+    type: 'warn',
+    highTierBonus: 8,
+    lowTierPenalty: 4
+  },
+  {
+    id: 'music_night',
+    title: '♪ คืนดนตรีแจ๊สหน้าโรงแรม',
+    desc: 'บรรยากาศสุดพิเศษ: รับ +1★ ทันทีต่อแขกที่กำลังพักอยู่ทุกห้อง',
+    type: 'good',
+    guestRepBonus: 1
   },
   {
     id: 'calm_day',
@@ -432,6 +494,59 @@ const SPECIAL_EVENTS = [
         apDelta: 1,
         goldDelta: 0,
         repDelta: 1,
+        drawCards: 0
+      }
+    ]
+  },
+  {
+    id: 'critic_undercover',
+    tag: 'VIP INSPECTION',
+    title: '★ นักวิจารณ์ลึกลับเข้าตรวจโรงแรม',
+    desc: 'มีคนกระซิบว่านักวิจารณ์ระดับประเทศกำลังเดินสำรวจล็อบบี้และห้องพัก',
+    choices: [
+      {
+        label: '▸ ทุ่มบริการระดับพรีเมียม (จ่าย $30)',
+        sub: 'ประทับใจสุดขีด: รับชื่อเสียง +5★ ทันที',
+        minGold: 30,
+        apDelta: 0,
+        goldDelta: -30,
+        repDelta: 5,
+        drawCards: 0
+      },
+      {
+        label: '▸ ปล่อยตรวจตามสภาพจริง',
+        sub: 'เสี่ยงโชค: รับ +2★ หากทุกห้องสะอาด หรือเสีย -3★ หากมีห้องสกปรก',
+        minGold: 0,
+        apDelta: 0,
+        goldDelta: 0,
+        repDelta: 0,
+        checkCleanliness: true,
+        drawCards: 0
+      }
+    ]
+  },
+  {
+    id: 'overbooking',
+    tag: 'CRISIS EVENT',
+    title: '▲ ปัญหาระบบจองห้องซ้อน',
+    desc: 'ระบบจองออนไลน์ส่งรายชื่อซ้อนกัน ต้องรีบแก้ปัญหาเฉพาะหน้า!',
+    choices: [
+      {
+        label: '▸ ชดเชยและอัปเกรดให้แขก (จ่าย $35)',
+        sub: 'แขกพึงพอใจ: รับชื่อเสียง +2★',
+        minGold: 35,
+        apDelta: 0,
+        goldDelta: -35,
+        repDelta: 2,
+        drawCards: 0
+      },
+      {
+        label: '▸ ขอเลื่อนคิวแขกออกไป (-1 AP วันนี้)',
+        sub: 'ประหยัดเงิน แต่เสียเวลาจัดการ 1 AP และเสีย -2★',
+        minGold: 0,
+        apDelta: -1,
+        goldDelta: 0,
+        repDelta: -2,
         drawCards: 0
       }
     ]

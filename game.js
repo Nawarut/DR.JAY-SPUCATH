@@ -7,6 +7,7 @@
     difficulty: 'normal',
     baseAp: GAME_CONFIG.BASE_AP,
     upkeepPerRoom: GAME_CONFIG.UPKEEP_PER_ROOM,
+    cleanCost: GAME_CONFIG.CLEAN_COST,
     gold: GAME_CONFIG.START_GOLD,
     rep: GAME_CONFIG.START_REP,
     ap: GAME_CONFIG.BASE_AP,
@@ -89,6 +90,7 @@
     seTitle: document.getElementById('se-title'),
     seDesc: document.getElementById('se-desc'),
     seChoices: document.getElementById('se-choices'),
+    eventFxLayer: document.getElementById('event-fx-layer'),
     fxLayer: document.getElementById('fx-layer')
   };
 
@@ -252,7 +254,12 @@
         PixelAudio.card();
         state.ap = Math.max(0, state.ap + (choice.apDelta || 0));
         state.gold += choice.goldDelta || 0;
-        state.rep = Math.max(0, state.rep + (choice.repDelta || 0));
+        let repChange = choice.repDelta || 0;
+        if (choice.checkCleanliness) {
+          const hasDirty = state.rooms.some(r => r.type && r.dirty);
+          repChange += hasDirty ? -3 : 2;
+        }
+        state.rep = Math.max(0, state.rep + repChange);
         if (choice.drawCards > 0) {
           drawCards(choice.drawCards);
         }
@@ -266,6 +273,100 @@
     el.modalSpecialEvent.classList.remove('hidden');
   }
 
+  function applyEventVisualFX(ev) {
+    const layer = el.eventFxLayer;
+    if (!layer || !ev) return;
+    layer.innerHTML = '';
+    layer.className = '';
+
+    if (ev.id === 'rainstorm') {
+      layer.classList.add('fx-rainstorm');
+      for (let i = 0; i < 42; i++) {
+        const drop = document.createElement('div');
+        drop.className = 'fx-raindrop';
+        drop.style.left = `${Math.random() * 105}%`;
+        drop.style.animationDuration = `${0.55 + Math.random() * 0.45}s`;
+        drop.style.animationDelay = `${Math.random() * 1.2}s`;
+        layer.appendChild(drop);
+      }
+      if (state.day > 1) PixelAudio.eventThunder();
+    } else if (ev.id === 'festival') {
+      const colors = ['#f5b942', '#4cc980', '#5eb8e8', '#e85d5d', '#b57ae8'];
+      for (let i = 0; i < 28; i++) {
+        const bit = document.createElement('div');
+        bit.className = 'fx-confetti';
+        bit.style.left = `${Math.random() * 100}%`;
+        bit.style.background = colors[i % colors.length];
+        bit.style.animationDuration = `${2.5 + Math.random() * 2.2}s`;
+        bit.style.animationDelay = `${Math.random() * 2.5}s`;
+        layer.appendChild(bit);
+      }
+      if (state.day > 1) PixelAudio.eventGood();
+    } else if (ev.id === 'sunny') {
+      layer.classList.add('fx-sunny');
+      for (let i = 0; i < 18; i++) {
+        const mote = document.createElement('div');
+        mote.className = 'fx-sunmote';
+        mote.style.left = `${10 + Math.random() * 85}%`;
+        mote.style.top = `${10 + Math.random() * 80}%`;
+        mote.style.animationDuration = `${2.2 + Math.random() * 2.0}s`;
+        mote.style.animationDelay = `${Math.random() * 2}s`;
+        layer.appendChild(mote);
+      }
+      if (state.day > 1) PixelAudio.eventGood();
+    } else if (ev.id === 'pipe_leak') {
+      for (let i = 0; i < 18; i++) {
+        const drip = document.createElement('div');
+        drip.className = 'fx-waterdrip';
+        drip.style.left = `${Math.random() * 100}%`;
+        drip.style.animationDuration = `${1.2 + Math.random() * 0.9}s`;
+        drip.style.animationDelay = `${Math.random() * 1.5}s`;
+        layer.appendChild(drip);
+      }
+      if (state.day > 1) PixelAudio.eventAlert();
+    } else if (ev.id === 'influencer') {
+      for (let i = 0; i < 16; i++) {
+        const star = document.createElement('div');
+        star.className = 'fx-starburst';
+        star.textContent = i % 2 === 0 ? '★' : '✦';
+        star.style.left = `${5 + Math.random() * 90}%`;
+        star.style.top = `${8 + Math.random() * 82}%`;
+        star.style.animationDelay = `${Math.random() * 2.2}s`;
+        layer.appendChild(star);
+      }
+      if (state.day > 1) PixelAudio.eventGood();
+    } else if (ev.id === 'inspection' || ev.id === 'tax_audit' || ev.id === 'water_shortage') {
+      layer.classList.add('fx-alert');
+      if (state.day > 1) PixelAudio.eventAlert();
+    } else if (ev.id === 'heatwave') {
+      layer.classList.add('fx-heatwave');
+      if (state.day > 1) PixelAudio.eventAlert();
+    } else if (ev.id === 'snowstorm') {
+      layer.classList.add('fx-snow');
+      for (let i = 0; i < 34; i++) {
+        const flake = document.createElement('div');
+        flake.className = 'fx-snowflake';
+        flake.style.left = `${Math.random() * 100}%`;
+        flake.style.animationDuration = `${3.2 + Math.random() * 2.8}s`;
+        flake.style.animationDelay = `${Math.random() * 3.0}s`;
+        layer.appendChild(flake);
+      }
+      if (state.day > 1) PixelAudio.clean();
+    } else if (ev.id === 'music_night') {
+      for (let i = 0; i < 14; i++) {
+        const note = document.createElement('div');
+        note.className = 'fx-musicnote';
+        note.textContent = i % 2 === 0 ? '♪' : '♫';
+        note.style.left = `${6 + Math.random() * 88}%`;
+        note.style.top = `${15 + Math.random() * 72}%`;
+        note.style.animationDuration = `${2.2 + Math.random() * 1.6}s`;
+        note.style.animationDelay = `${Math.random() * 2.2}s`;
+        layer.appendChild(note);
+      }
+      if (state.day > 1) PixelAudio.eventGood();
+    }
+  }
+
   function startMorningPhase() {
     state.soldCardToday = false;
     state.selectedCardIndex = null;
@@ -273,11 +374,18 @@
     state.maxAp = state.baseAp;
     state.ap = state.maxAp;
 
-    // Draw Event
-    const ev = DAILY_EVENTS[Math.floor(Math.random() * DAILY_EVENTS.length)];
+    // Draw Event (weighted by difficulty badEventChance)
+    const preset = DIFFICULTY_PRESETS[state.difficulty] || DIFFICULTY_PRESETS.normal;
+    const badPool = DAILY_EVENTS.filter(e => e.type === 'bad' || e.type === 'warn');
+    const goodPool = DAILY_EVENTS.filter(e => e.type === 'good' || e.type === 'neutral');
+    const pickPool = (state.day >= 2 && Math.random() < (preset.badEventChance || 0.35) && badPool.length > 0)
+      ? badPool
+      : goodPool;
+    const ev = pickPool[Math.floor(Math.random() * pickPool.length)];
     state.currentEvent = ev;
     el.eventTitle.textContent = ev.title;
     el.eventDesc.textContent = ev.desc;
+    applyEventVisualFX(ev);
     addLog(`เหตุการณ์: ${ev.title}`, ev.type === 'bad' ? 'bad' : ev.type === 'good' ? 'good' : 'warn');
 
     if (ev.apBonus) {
@@ -286,6 +394,25 @@
     }
     if (ev.repBonus) {
       state.rep += ev.repBonus;
+    }
+    if (ev.goldPenalty) {
+      state.gold -= ev.goldPenalty;
+    }
+    if (ev.guestRepBonus) {
+      const occupiedCount = state.rooms.filter(r => r.guest !== null).length;
+      if (occupiedCount > 0) {
+        const bonus = occupiedCount * ev.guestRepBonus;
+        state.rep += bonus;
+        addLog(`คืนดนตรีแจ๊ส: แขก ${occupiedCount} ห้องประทับใจ (+${bonus}★)`, 'good');
+      }
+    }
+    if (ev.dirtyPenalty) {
+      const dirtyRooms = state.rooms.filter(r => r.dirty).length;
+      if (dirtyRooms > 0) {
+        const loss = dirtyRooms * ev.dirtyPenalty;
+        state.rep = Math.max(0, state.rep - loss);
+        addLog(`ห้องสกปรก ${dirtyRooms} ห้องถูกหักชื่อเสียง -${loss}★`, 'bad');
+      }
     }
     if (ev.dirtyOne) {
       const builtClean = state.rooms.filter(r => r.type && !r.dirty && !r.guest);
@@ -302,8 +429,9 @@
       state.lobby.push(createGuestInstance(false));
     }
 
-    // Draw 2 cards at start of day (up to hand limit)
-    drawCards(state.day === 1 ? 4 : 2);
+    // Draw cards at start of day (Hard draws 1/day, Easy/Normal draw 2/day)
+    const morningDraw = state.day === 1 ? 4 : (preset.drawPerDay || 2);
+    drawCards(morningDraw);
     render();
 
     // Trigger Special Event on milestone days (every 5 days) or 38% chance from Day 2+
@@ -319,6 +447,7 @@
     state.targetRep = Math.round(maxDays * preset.repPerDay);
     state.baseAp = preset.baseAp;
     state.upkeepPerRoom = preset.upkeep;
+    state.cleanCost = preset.cleanCost || GAME_CONFIG.CLEAN_COST;
 
     state.day = 1;
     state.gold = preset.startGold;
@@ -338,7 +467,7 @@
       { id: 2, floor: 2, label: '201', type: null, dirty: false, guest: null },
       { id: 3, floor: 2, label: '202', type: null, dirty: false, guest: null },
       { id: 4, floor: 1, label: '101', type: 'standard', dirty: false, guest: null },
-      { id: 5, floor: 1, label: '102', type: 'standard', dirty: false, guest: null }
+      { id: 5, floor: 1, label: '102', type: preset.startRooms === 1 ? null : 'standard', dirty: false, guest: null }
     ];
 
     el.modalGameover.classList.add('hidden');
@@ -449,10 +578,10 @@
       PixelAudio.clean();
       addLog(`ทีมแม่บ้านทำความสะอาด ${cleaned} ห้องเรียบร้อย!`, 'good');
     } else if (card.effect === 'gain_ap') {
-      state.ap += 2;
+      state.ap += 1;
       drawCards(1);
       PixelAudio.card();
-      addLog('พนักงานต้อนรับช่วยงาน: +2 AP และจั่วการ์ด 1 ใบ!', 'good');
+      addLog('พนักงานต้อนรับช่วยงาน: +1 AP และจั่วการ์ด 1 ใบ!', 'good');
     } else if (card.effect === 'gain_rep_4') {
       state.rep += 4;
       PixelAudio.checkin();
@@ -462,10 +591,10 @@
       state.lobby.push(vipGuest);
       PixelAudio.checkin();
       addLog(`เชิญแขกพิเศษ "${vipGuest.name}" มาถึงล็อบบี้!`, 'good');
-    } else if (card.effect === 'bonus_gold_30') {
-      state.gold += 30;
+    } else if (card.effect === 'bonus_gold_20' || card.effect === 'bonus_gold_30') {
+      state.gold += 20;
       PixelAudio.coin();
-      addLog('บริการฟาสต์แทร็ก: รับเงินทุนหมุนเวียน +$30', 'good');
+      addLog('บริการฟาสต์แทร็ก: รับเงินทุนหมุนเวียน +$20', 'good');
     }
 
     state.discard.push(state.hand.splice(cardIndex, 1)[0]);
@@ -509,7 +638,7 @@
     const room = state.rooms.find(r => r.id === roomId);
     if (!room || !room.dirty || room.guest) return;
 
-    const cost = GAME_CONFIG.CLEAN_COST + (state.currentEvent?.cleanSurcharge || 0);
+    const cost = state.cleanCost + (state.currentEvent?.cleanSurcharge || 0);
     if (state.ap < 1) {
       PixelAudio.error();
       setStatus('AP ไม่พอสำหรับทำความสะอาด!');
@@ -544,16 +673,24 @@
     state.rooms.forEach(room => {
       if (!room.guest) return;
       const rInfo = ROOM_TYPES[room.type];
-      const nightPay = room.guest.goldPerNight + (rInfo.bonusGold || 0) + eventGoldBonus;
+      let weatherDelta = 0;
+      if (state.currentEvent?.highTierBonus && rInfo.stars >= 2) {
+        weatherDelta += state.currentEvent.highTierBonus;
+      }
+      if (state.currentEvent?.lowTierPenalty && rInfo.stars === 1) {
+        weatherDelta -= state.currentEvent.lowTierPenalty;
+      }
+      const nightPay = Math.max(0, room.guest.goldPerNight + (rInfo.bonusGold || 0) + eventGoldBonus + weatherDelta);
       earnedGold += nightPay;
       room.guest.nightsLeft -= 1;
 
       if (room.guest.nightsLeft <= 0) {
-        const repGain = room.guest.repReward + (rInfo.bonusRep || 0);
+        const luxuryBonus = rInfo.stars > room.guest.minStars ? 1 : 0;
+        const repGain = room.guest.repReward + (rInfo.bonusRep || 0) + luxuryBonus;
         earnedRep += repGain;
         dayCheckouts += 1;
         state.guestsServed += 1;
-        addLog(`${room.guest.name} เช็กเอาท์จากห้อง ${room.label}: +$${nightPay} และ +${repGain}★`, 'good');
+        addLog(`${room.guest.name} เช็กเอาท์จากห้อง ${room.label}: +$${nightPay} และ +${repGain}★${luxuryBonus ? ' (โบนัสห้องหรู!)' : ''}`, 'good');
         room.guest = null;
         room.dirty = true;
       } else {
@@ -562,9 +699,12 @@
     });
 
     // 2. Unserved lobby guests leave
+    const preset = DIFFICULTY_PRESETS[state.difficulty] || DIFFICULTY_PRESETS.normal;
     let repPenalty = 0;
     state.lobby.forEach(g => {
       if (g.minStars >= 2) {
+        repPenalty += preset.lobbyPenalty || 1;
+      } else if (preset.allGuestPenalty) {
         repPenalty += 1;
       }
     });
@@ -906,7 +1046,7 @@
             : `<div style="color:#9d8cb0;">ห้องว่างพร้อมรับแขก</div><div>${rInfo.desc}</div>`;
 
           const statusHtml = room.dirty
-            ? `<span class="badge-dirty">DIRTY</span> <button class="clean-quick-btn" data-clean-id="${room.id}">✦ ล้าง ($${GAME_CONFIG.CLEAN_COST + (state.currentEvent?.cleanSurcharge || 0)})</button>`
+            ? `<span class="badge-dirty">DIRTY</span> <button class="clean-quick-btn" data-clean-id="${room.id}">✦ ล้าง ($${state.cleanCost + (state.currentEvent?.cleanSurcharge || 0)})</button>`
             : room.guest
               ? `<span class="badge-clean">OCCUPIED</span>`
               : `<span class="badge-clean">CLEAN</span>`;
@@ -1114,6 +1254,15 @@
     const on = PixelAudio.toggle();
     el.btnSound.textContent = on ? '♪ เสียง: เปิด' : '✕ เสียง: ปิด';
   });
+
+  // Unlock 8-bit BGM on first user interaction
+  const unlockAudio = () => {
+    PixelAudio.unlock();
+    window.removeEventListener('pointerdown', unlockAudio);
+    window.removeEventListener('keydown', unlockAudio);
+  };
+  window.addEventListener('pointerdown', unlockAudio);
+  window.addEventListener('keydown', unlockAudio);
 
   // Initialize Brand Icon & Start Game
   el.brandSprite.innerHTML = `<img src="${PixelSprites.hotelIcon(3)}" alt="Hotel" />`;
