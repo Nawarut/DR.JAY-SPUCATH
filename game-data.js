@@ -329,6 +329,93 @@ const CARD_TEMPLATES = [
     target: 'global',
     effect: 'draw_2',
     desc: 'จั่วการ์ดเพิ่ม 2 ใบทันที (0 AP)'
+  },
+  {
+    id: 'perm_head_maid',
+    title: 'หัวหน้าแม่บ้าน (ถาวร)',
+    category: 'staff',
+    icon: 'maid',
+    cost: 35,
+    ap: 1,
+    target: 'tableau',
+    isPermanent: true,
+    effect: 'auto_clean_morning',
+    desc: 'วางบนโต๊ะ: ทุกเช้าล้างห้องสกปรกฟรี 1 ห้อง'
+  },
+  {
+    id: 'perm_manager',
+    title: 'ผู้จัดการโรงแรม (ถาวร)',
+    category: 'staff',
+    icon: 'bellboy',
+    cost: 40,
+    ap: 1,
+    target: 'tableau',
+    isPermanent: true,
+    effect: 'reduce_upkeep_2',
+    desc: 'วางบนโต๊ะ: ลดค่าดูแลทุกห้อง -$2/คืน'
+  },
+  {
+    id: 'perm_sommelier',
+    title: 'เชฟมิชลิน (ถาวร)',
+    category: 'staff',
+    icon: 'chef',
+    cost: 45,
+    ap: 1,
+    target: 'tableau',
+    isPermanent: true,
+    effect: 'checkout_tip_10',
+    desc: 'วางบนโต๊ะ: แขกเช็กเอาท์ให้ทิปเพิ่ม +$10'
+  }
+];
+
+const OBJECTIVE_CARDS = [
+  {
+    id: 'obj_rooms_3',
+    title: 'ขยายปีกโรงแรม',
+    desc: 'มีห้องที่สร้างแล้ว 3 ห้องขึ้นไป',
+    rewardRep: 4,
+    rewardGold: 20,
+    rewardText: '+4★ +$20'
+  },
+  {
+    id: 'obj_stars_2',
+    title: 'มาตรฐานระดับพรีเมียม',
+    desc: 'มีห้องระดับ 2★ ขึ้นไปอย่างน้อย 2 ห้อง',
+    rewardRep: 4,
+    rewardGold: 25,
+    rewardText: '+4★ +$25'
+  },
+  {
+    id: 'obj_suite',
+    title: 'อาณาจักรเพนท์เฮาส์',
+    desc: 'สร้างห้องเพนท์เฮาส์ 3★ อย่างน้อย 1 ห้อง',
+    rewardRep: 5,
+    rewardGold: 30,
+    rewardText: '+5★ +$30'
+  },
+  {
+    id: 'obj_guests_3',
+    title: 'ต้อนรับเต็มพิกัด',
+    desc: 'มีแขกเข้าพักพร้อมกัน 3 ห้องขึ้นไป',
+    rewardRep: 4,
+    rewardGold: 25,
+    rewardText: '+4★ +$25'
+  },
+  {
+    id: 'obj_clean_sweep',
+    title: 'โรงแรมสะอาดไร้ที่ติ',
+    desc: 'มีห้องเปิดบริการ 3+ ห้อง และไม่มีห้องสกปรก',
+    rewardRep: 3,
+    rewardGold: 20,
+    rewardText: '+3★ +$20'
+  },
+  {
+    id: 'obj_rich',
+    title: 'คลังสำรองมั่นคง',
+    desc: 'สะสมเงินทุนในมือครบ $180 ขึ้นไป',
+    rewardRep: 5,
+    rewardGold: 0,
+    rewardText: '+5★'
   }
 ];
 
@@ -348,7 +435,10 @@ const DECK_RECIPE = [
   { id: 'strat_extend_stay', count: 2 },
   { id: 'strat_flash_sale', count: 2 },
   { id: 'strat_loyalty_gift', count: 2 },
-  { id: 'strat_replan', count: 2 }
+  { id: 'strat_replan', count: 2 },
+  { id: 'perm_head_maid', count: 1 },
+  { id: 'perm_manager', count: 1 },
+  { id: 'perm_sommelier', count: 1 }
 ];
 
 const DAILY_EVENTS = [

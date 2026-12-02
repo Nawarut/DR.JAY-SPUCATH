@@ -25,6 +25,9 @@
     dayScores: [],
     newlyDrawnUids: [],
     prevHud: { gold: null, rep: null, ap: null },
+    staffSlots: [null, null],
+    currentObjective: null,
+    completedObjectiveIds: [],
     fxEnabled: true,
     gameOver: false
   };
@@ -41,6 +44,12 @@
     repProgress: document.getElementById('rep-progress'),
     eventTitle: document.getElementById('event-title'),
     eventDesc: document.getElementById('event-desc'),
+    objectiveBox: document.getElementById('objective-box'),
+    objectiveTitle: document.getElementById('objective-title'),
+    objectiveDesc: document.getElementById('objective-desc'),
+    objectiveReward: document.getElementById('objective-reward'),
+    staffTableau: document.getElementById('staff-tableau'),
+    staffSlots: document.getElementById('staff-slots'),
     phaseBadge: document.getElementById('phase-badge'),
     lobbyQueue: document.getElementById('lobby-queue'),
     lobbyCount: document.getElementById('lobby-count'),
@@ -115,6 +124,54 @@
       }
     }
     return shuffle(cards);
+  }
+
+  function hasStaffEffect(effectName) {
+    return state.staffSlots.some(s => s && s.effect === effectName);
+  }
+
+  function pickNewObjective() {
+    if (typeof OBJECTIVE_CARDS === 'undefined' || OBJECTIVE_CARDS.length === 0) return;
+    let pool = OBJECTIVE_CARDS.filter(o => !state.completedObjectiveIds.includes(o.id));
+    if (pool.length === 0) {
+      state.completedObjectiveIds = [];
+      pool = OBJECTIVE_CARDS;
+    }
+    state.currentObjective = pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function isObjectiveMet(obj) {
+    if (!obj) return false;
+    const built = state.rooms.filter(r => r.type !== null);
+    switch (obj.id) {
+      case 'obj_rooms_3':
+        return built.length >= 3;
+      case 'obj_stars_2':
+        return built.filter(r => ROOM_TYPES[r.type].stars >= 2).length >= 2;
+      case 'obj_suite':
+        return built.some(r => r.type === 'suite');
+      case 'obj_guests_3':
+        return state.rooms.filter(r => r.guest !== null).length >= 3;
+      case 'obj_clean_sweep':
+        return built.length >= 3 && built.every(r => !r.dirty);
+      case 'obj_rich':
+        return state.gold >= 180;
+      default:
+        return false;
+    }
+  }
+
+  function checkObjectiveCompletion() {
+    if (!state.currentObjective || state.gameOver) return;
+    if (!isObjectiveMet(state.currentObjective)) return;
+    const obj = state.currentObjective;
+    state.rep += obj.rewardRep || 0;
+    state.gold += obj.rewardGold || 0;
+    state.completedObjectiveIds.push(obj.id);
+    PixelAudio.eventGood();
+    addLog(`★ สำเร็จภารกิจ "${obj.title}"! รับ ${obj.rewardText}`, 'good');
+    playCardEffectFX({ category: 'strategy', effect: 'gain_rep_4' }, el.objectiveBox, `สำเร็จ! ${obj.rewardText}`);
+    pickNewObjective();
   }
 
   function drawCards(count) {
@@ -576,6 +633,15 @@
       }
     }
 
+    // Permanent Staff: Head Maid auto-cleans 1 dirty room every morning
+    if (hasStaffEffect('auto_clean_morning')) {
+      const dirtyRoom = state.rooms.find(r => r.type && r.dirty && !r.guest);
+      if (dirtyRoom) {
+        dirtyRoom.dirty = false;
+        addLog(`หัวหน้าแม่บ้านทำความสะอาดห้อง ${dirtyRoom.label} ให้อัตโนมัติ!`, 'good');
+      }
+    }
+
     // Spawn 2-3 guests in lobby
     state.lobby = [];
     const guestCount = state.day >= 4 ? 3 : 2 + (Math.random() < 0.4 ? 1 : 0);
@@ -612,6 +678,9 @@
     state.deck = buildDeck();
     state.hand = [];
     state.discard = [];
+    state.staffSlots = [null, null];
+    state.completedObjectiveIds = [];
+    pickNewObjective();
     el.logList.innerHTML = '';
 
     // 6 Room Slots across 3 Floors (index 0-1 Floor 3, 2-3 Floor 2, 4-5 Floor 1)
@@ -718,6 +787,7 @@
 
     state.discard.push(state.hand.splice(cardIndex, 1)[0]);
     state.selectedCardIndex = null;
+    checkObjectiveCompletion();
     render();
     bumpElement(document.querySelector(`[data-room-id="${room.id}"]`), 'room-flash');
     bumpElement(document.querySelector('.discard-pile'), 'pile-bump');
@@ -725,7 +795,7 @@
 
   function playGlobalCard(cardIndex) {
     const card = state.hand[cardIndex];
-    if (!card || card.target !== 'global') return;
+    if (!card || (card.target !== 'global' && card.target !== 'tableau')) return;
 
     if (state.ap < card.ap) {
       PixelAudio.error();
@@ -735,6 +805,29 @@
     if (state.gold < card.cost) {
       PixelAudio.error();
       setStatus(`เงินไม่พอ! ต้องการ $${card.cost}`);
+      return;
+    }
+
+    if (card.target === 'tableau') {
+      state.ap -= card.ap;
+      state.gold -= card.cost;
+      animateCardPlay(cardIndex, el.staffSlots, card.title);
+      const played = state.hand.splice(cardIndex, 1)[0];
+      const emptyIdx = state.staffSlots.findIndex(s => s === null);
+      if (emptyIdx !== -1) {
+        state.staffSlots[emptyIdx] = played;
+        addLog(`วางพนักงานประจำ "${played.title}" ลงช่องที่ ${emptyIdx + 1}`, 'good');
+      } else {
+        const replaced = state.staffSlots[0];
+        state.discard.push(replaced);
+        state.staffSlots[0] = played;
+        addLog(`เปลี่ยนพนักงานประจำเป็น "${played.title}" (ส่ง "${replaced.title}" ลงกองทิ้ง)`, 'warn');
+      }
+      PixelAudio.checkin();
+      playCardEffectFX(played, el.staffSlots, '★ STAFF ACTIVE!');
+      state.selectedCardIndex = null;
+      checkObjectiveCompletion();
+      render();
       return;
     }
 
@@ -824,6 +917,7 @@
 
     state.discard.push(state.hand.splice(cardIndex, 1)[0]);
     state.selectedCardIndex = null;
+    checkObjectiveCompletion();
     render();
     bumpElement(document.querySelector('.discard-pile'), 'pile-bump');
   }
@@ -855,6 +949,7 @@
     PixelAudio.checkin();
     addLog(`เช็กอิน ${guest.name} เข้าห้อง ${room.label} (${guest.nights} คืน)`, 'good');
     spawnFloatText(roomEl, 'CHECK-IN!', '#4cc980');
+    checkObjectiveCompletion();
     render();
     bumpElement(document.querySelector(`[data-room-id="${room.id}"]`), 'room-flash');
   }
@@ -882,6 +977,7 @@
     addLog(`ทำความสะอาดห้อง ${room.label} (-$${cost})`, 'normal');
     const roomEl = document.querySelector(`[data-room-id="${room.id}"]`);
     spawnFloatText(roomEl, '✦ สะอาด!', '#5eb8e8');
+    checkObjectiveCompletion();
     render();
     bumpElement(document.querySelector(`[data-room-id="${room.id}"]`), 'room-flash');
   }
@@ -911,11 +1007,19 @@
 
       if (room.guest.nightsLeft <= 0) {
         const luxuryBonus = rInfo.stars > room.guest.minStars ? 1 : 0;
+        const luxuryGold = luxuryBonus ? 10 : 0;
+        const sommelierTip = hasStaffEffect('checkout_tip_10') ? 10 : 0;
+        const totalCheckoutGold = nightPay + luxuryGold + sommelierTip;
+        earnedGold += luxuryGold + sommelierTip;
         const repGain = room.guest.repReward + (rInfo.bonusRep || 0) + luxuryBonus;
         earnedRep += repGain;
         dayCheckouts += 1;
         state.guestsServed += 1;
-        addLog(`${room.guest.name} เช็กเอาท์จากห้อง ${room.label}: +$${nightPay} และ +${repGain}★${luxuryBonus ? ' (โบนัสห้องหรู!)' : ''}`, 'good');
+        const bonusNotes = [
+          luxuryBonus ? 'โบนัสห้องหรู +$10 +1★' : '',
+          sommelierTip ? 'ทิปเชฟมิชลิน +$10' : ''
+        ].filter(Boolean).join(', ');
+        addLog(`${room.guest.name} เช็กเอาท์จากห้อง ${room.label}: +$${totalCheckoutGold} และ +${repGain}★${bonusNotes ? ` (${bonusNotes})` : ''}`, 'good');
         room.guest = null;
         room.dirty = true;
       } else {
@@ -939,12 +1043,14 @@
 
     // 3. Room upkeep
     const builtCount = state.rooms.filter(r => r.type !== null).length;
-    const upkeep = builtCount * state.upkeepPerRoom;
+    const perRoomUpkeep = Math.max(0, state.upkeepPerRoom - (hasStaffEffect('reduce_upkeep_2') ? 2 : 0));
+    const upkeep = builtCount * perRoomUpkeep;
 
     const netGold = earnedGold - upkeep;
     const netRep = earnedRep - repPenalty;
     state.gold += netGold;
     state.rep = Math.max(0, state.rep + netRep);
+    checkObjectiveCompletion();
 
     const dayScore = Math.max(0, netGold + netRep * 15 + dayCheckouts * 10);
     const dayGrade = getGradeFromScore(dayScore);
@@ -1190,11 +1296,44 @@
       const c = state.hand[state.selectedCardIndex];
       if (c.target === 'global') {
         setStatus(`เลือกการ์ด "${c.title}" -> คลิกการ์ดซ้ำอีกครั้งเพื่อใช้งานทันที!`);
+      } else if (c.target === 'tableau') {
+        setStatus(`เลือกการ์ด "${c.title}" -> คลิกการ์ดซ้ำอีกครั้งเพื่อวางลงช่องพนักงานประจำ!`);
       } else {
         setStatus(`เลือกการ์ด "${c.title}" -> คลิกห้องที่ไฮไลต์สีเขียวบนกระดาน`);
       }
     } else {
       setStatus('เลือกการ์ดในมือ หรือคลิกแขกในล็อบบี้เพื่อเริ่มดำเนินการ');
+    }
+
+    // Render Public Objective Card
+    if (state.currentObjective && el.objectiveBox) {
+      el.objectiveTitle.textContent = state.currentObjective.title;
+      el.objectiveDesc.textContent = state.currentObjective.desc;
+      el.objectiveReward.textContent = state.currentObjective.rewardText;
+    }
+
+    // Render Staff Tableau Slots
+    if (el.staffSlots && el.staffTableau) {
+      const activeCount = state.staffSlots.filter(Boolean).length;
+      const smallEl = el.staffTableau.querySelector('.staff-tableau-label small');
+      if (smallEl) smallEl.textContent = `(Tableau ${activeCount}/2)`;
+      el.staffSlots.innerHTML = '';
+      state.staffSlots.forEach((staff, idx) => {
+        const slotDiv = document.createElement('div');
+        slotDiv.className = `staff-slot ${staff ? 'filled' : ''}`;
+        if (staff) {
+          slotDiv.innerHTML = `
+            <div class="staff-slot-icon"><img src="${PixelSprites.cardIcon(staff.icon, 2)}" alt="${staff.title}" /></div>
+            <div class="staff-slot-info">
+              <strong>${staff.title}</strong>
+              <span>${staff.desc.replace('วางบนโต๊ะ: ', '')}</span>
+            </div>
+          `;
+        } else {
+          slotDiv.innerHTML = `<span>ช่องพนักงาน #${idx + 1} (ว่าง) — ใช้การ์ดถาวรเพื่อวาง</span>`;
+        }
+        el.staffSlots.appendChild(slotDiv);
+      });
     }
 
     // Render Lobby
@@ -1266,8 +1405,9 @@
           slot.className = `room-slot ${room.dirty ? 'dirty' : ''} ${validTarget ? 'target-valid' : ''}`;
 
           const starsText = '★'.repeat(rInfo.stars);
+          const hasSynergy = room.guest && rInfo.stars > room.guest.minStars;
           const occupantHtml = room.guest
-            ? `<div class="occupant-name">${room.guest.name}</div><div>เหลือ ${room.guest.nightsLeft} คืน</div>`
+            ? `<div class="occupant-name">${room.guest.name}</div><div>เหลือ ${room.guest.nightsLeft} คืน</div>${hasSynergy ? '<div class="synergy-badge">★ อัปเกรด (+$10 +1★)</div>' : ''}`
             : `<div style="color:#9d8cb0;">ห้องว่างพร้อมรับแขก</div><div>${rInfo.desc}</div>`;
 
           const statusHtml = room.dirty
@@ -1341,7 +1481,7 @@
         PixelAudio.click();
         state.selectedGuestIndex = null;
         if (state.selectedCardIndex === idx) {
-          if (card.target === 'global') {
+          if (card.target === 'global' || card.target === 'tableau') {
             playGlobalCard(idx);
             return;
           }
