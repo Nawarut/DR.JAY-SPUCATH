@@ -28,6 +28,7 @@
     staffSlots: [null, null],
     currentObjective: null,
     completedObjectiveIds: [],
+    vocabIndex: 0,
     fxEnabled: true,
     gameOver: false
   };
@@ -50,6 +51,9 @@
     objectiveReward: document.getElementById('objective-reward'),
     staffTableau: document.getElementById('staff-tableau'),
     staffSlots: document.getElementById('staff-slots'),
+    vocabWord: document.getElementById('vocab-word'),
+    vocabMeaning: document.getElementById('vocab-meaning'),
+    btnNextVocab: document.getElementById('btn-next-vocab'),
     phaseBadge: document.getElementById('phase-badge'),
     lobbyQueue: document.getElementById('lobby-queue'),
     lobbyCount: document.getElementById('lobby-count'),
@@ -578,7 +582,16 @@
     }
   }
 
+  function renderVocab() {
+    if (typeof HOTEL_VOCAB === 'undefined' || !HOTEL_VOCAB.length || !el.vocabWord) return;
+    const item = HOTEL_VOCAB[state.vocabIndex % HOTEL_VOCAB.length];
+    el.vocabWord.textContent = item.word;
+    el.vocabMeaning.textContent = item.meaning;
+  }
+
   function startMorningPhase() {
+    state.vocabIndex = (state.day - 1) % (typeof HOTEL_VOCAB !== 'undefined' ? HOTEL_VOCAB.length : 1);
+    renderVocab();
     state.soldCardToday = false;
     state.selectedCardIndex = null;
     state.selectedGuestIndex = null;
@@ -1348,7 +1361,7 @@
         card.innerHTML = `
           <div class="guest-avatar"><img src="${PixelSprites.guest(guest.type, 3)}" alt="${guest.name}" /></div>
           <div class="guest-info">
-            <h4>${guest.name}</h4>
+            <h4>${guest.name} <span class="en-sub">${guest.enName || ''}</span></h4>
             <div class="guest-meta">
               <span class="guest-tag">${guest.tag}</span>
             </div>
@@ -1418,7 +1431,7 @@
 
           slot.innerHTML = `
             <div class="room-top">
-              <span class="room-name">${room.label} • ${rInfo.name}</span>
+              <span class="room-name">${room.label} • ${rInfo.name} <span class="en-sub">${rInfo.enName || ''}</span></span>
               <span class="room-stars">${starsText}</span>
             </div>
             <div class="room-mid">
@@ -1473,6 +1486,7 @@
             <img src="${PixelSprites.cardIcon(card.icon, 3)}" alt="${card.title}" />
           </div>
           <div class="card-title">${card.title}</div>
+          <div class="card-en-sub">${card.enTitle || ''}</div>
         </div>
         <div class="card-desc">${card.desc}</div>
       `;
@@ -1632,6 +1646,16 @@
       applyEventVisualFX(state.currentEvent);
     }
   });
+
+  if (el.btnNextVocab) {
+    el.btnNextVocab.addEventListener('click', () => {
+      PixelAudio.click();
+      if (typeof HOTEL_VOCAB !== 'undefined' && HOTEL_VOCAB.length > 0) {
+        state.vocabIndex = (state.vocabIndex + 1) % HOTEL_VOCAB.length;
+        renderVocab();
+      }
+    });
+  }
 
   // Unlock 8-bit BGM on first user interaction
   const unlockAudio = () => {

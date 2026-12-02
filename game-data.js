@@ -62,6 +62,7 @@ const ROOM_TYPES = {
   standard: {
     id: 'standard',
     name: 'ห้องมาตรฐาน',
+    enName: 'Standard Room',
     stars: 1,
     bonusGold: 0,
     sprite: 'standard',
@@ -70,6 +71,7 @@ const ROOM_TYPES = {
   deluxe: {
     id: 'deluxe',
     name: 'ห้องดีลักซ์',
+    enName: 'Deluxe Room',
     stars: 2,
     bonusGold: 8,
     sprite: 'deluxe',
@@ -78,6 +80,7 @@ const ROOM_TYPES = {
   suite: {
     id: 'suite',
     name: 'เพนท์เฮาส์สวีท',
+    enName: 'Penthouse Suite',
     stars: 3,
     bonusGold: 18,
     sprite: 'suite',
@@ -86,6 +89,7 @@ const ROOM_TYPES = {
   spa: {
     id: 'spa',
     name: 'ห้องสปารีสอร์ท',
+    enName: 'Spa Resort Suite',
     stars: 2,
     bonusGold: 10,
     bonusRep: 1,
@@ -98,6 +102,7 @@ const GUEST_POOL = [
   {
     type: 'backpacker',
     name: 'แบ็คแพ็คเกอร์',
+    enName: 'Backpacker',
     minStars: 1,
     nights: 1,
     goldPerNight: 16,
@@ -107,6 +112,7 @@ const GUEST_POOL = [
   {
     type: 'tourist',
     name: 'นักท่องเที่ยว',
+    enName: 'Tourist',
     minStars: 1,
     nights: 2,
     goldPerNight: 22,
@@ -116,6 +122,7 @@ const GUEST_POOL = [
   {
     type: 'business',
     name: 'นักธุรกิจ',
+    enName: 'Business Traveler',
     minStars: 2,
     nights: 2,
     goldPerNight: 34,
@@ -125,6 +132,7 @@ const GUEST_POOL = [
   {
     type: 'honeymoon',
     name: 'คู่รักฮันนีมูน',
+    enName: 'Honeymooners',
     minStars: 2,
     nights: 3,
     goldPerNight: 32,
@@ -134,6 +142,7 @@ const GUEST_POOL = [
   {
     type: 'critic',
     name: 'นักวิจารณ์โรงแรม',
+    enName: 'Hotel Critic',
     minStars: 2,
     nights: 1,
     goldPerNight: 18,
@@ -143,6 +152,7 @@ const GUEST_POOL = [
   {
     type: 'vip',
     name: 'เซเลบ VIP',
+    enName: 'VIP Celebrity',
     minStars: 3,
     nights: 2,
     goldPerNight: 54,
@@ -157,6 +167,7 @@ const CARD_TEMPLATES = [
   {
     id: 'build_standard',
     title: 'สร้างห้องมาตรฐาน',
+    enTitle: 'Standard Room',
     category: 'room',
     icon: 'room',
     cost: 35,
@@ -168,6 +179,7 @@ const CARD_TEMPLATES = [
   {
     id: 'build_deluxe',
     title: 'สร้าง/อัปเกรด ดีลักซ์',
+    enTitle: 'Deluxe Upgrade',
     category: 'room',
     icon: 'room',
     cost: 55,
@@ -179,6 +191,7 @@ const CARD_TEMPLATES = [
   {
     id: 'build_spa',
     title: 'สร้างห้องสปา 2★',
+    enTitle: 'Spa Suite',
     category: 'room',
     icon: 'room',
     cost: 60,
@@ -190,6 +203,7 @@ const CARD_TEMPLATES = [
   {
     id: 'upgrade_suite',
     title: 'อัปเกรดเพนท์เฮาส์',
+    enTitle: 'Penthouse Suite',
     category: 'room',
     icon: 'room',
     cost: 80,
@@ -201,6 +215,7 @@ const CARD_TEMPLATES = [
   {
     id: 'staff_maid',
     title: 'ทีมแม่บ้านมือโปร',
+    enTitle: 'Housekeeping',
     category: 'staff',
     icon: 'maid',
     cost: 10,
@@ -212,6 +227,7 @@ const CARD_TEMPLATES = [
   {
     id: 'staff_chef',
     title: 'เชฟเสิร์ฟรูมเซอร์วิส',
+    enTitle: 'Room Service',
     category: 'staff',
     icon: 'chef',
     cost: 15,
@@ -223,6 +239,7 @@ const CARD_TEMPLATES = [
   {
     id: 'staff_concierge',
     title: 'พนักงานต้อนรับดีเด่น',
+    enTitle: 'Concierge',
     category: 'staff',
     icon: 'strategy',
     cost: 18,
@@ -234,6 +251,7 @@ const CARD_TEMPLATES = [
   {
     id: 'strat_promo',
     title: 'แคมเปญโปรโมทโรงแรม',
+    enTitle: 'PR Campaign',
     category: 'strategy',
     icon: 'strategy',
     cost: 25,
@@ -245,6 +263,7 @@ const CARD_TEMPLATES = [
   {
     id: 'strat_vip_invite',
     title: 'เชิญแขก VIP ด่วน',
+    enTitle: 'VIP Invitation',
     category: 'strategy',
     icon: 'strategy',
     cost: 15,
@@ -256,6 +275,7 @@ const CARD_TEMPLATES = [
   {
     id: 'strat_express_checkout',
     title: 'บริการฟาสต์แทร็ก',
+    enTitle: 'Express Cash',
     category: 'strategy',
     icon: 'coin',
     cost: 0,
@@ -267,6 +287,7 @@ const CARD_TEMPLATES = [
   {
     id: 'staff_bellboy',
     title: 'เบลบอยเช็กอินด่วน',
+    enTitle: 'Bellboy Check-in',
     category: 'staff',
     icon: 'bellboy',
     cost: 10,
@@ -278,6 +299,7 @@ const CARD_TEMPLATES = [
   {
     id: 'staff_inspector',
     title: 'เมดสปีดคลีน',
+    enTitle: 'Quick Turnaround',
     category: 'staff',
     icon: 'maid',
     cost: 0,
@@ -289,6 +311,7 @@ const CARD_TEMPLATES = [
   {
     id: 'strat_extend_stay',
     title: 'โปรต่อเวลาพัก',
+    enTitle: 'Extend Stay',
     category: 'strategy',
     icon: 'clock',
     cost: 12,
@@ -300,6 +323,7 @@ const CARD_TEMPLATES = [
   {
     id: 'strat_flash_sale',
     title: 'ดีลนาทีทอง',
+    enTitle: 'Flash Sale',
     category: 'strategy',
     icon: 'coin',
     cost: 0,
@@ -311,6 +335,7 @@ const CARD_TEMPLATES = [
   {
     id: 'strat_loyalty_gift',
     title: 'ของขวัญต้อนรับ',
+    enTitle: 'Welcome Amenity',
     category: 'strategy',
     icon: 'gift',
     cost: 20,
@@ -322,6 +347,7 @@ const CARD_TEMPLATES = [
   {
     id: 'strat_replan',
     title: 'จัดแผนต้อนรับใหม่',
+    enTitle: 'Shift Handover',
     category: 'strategy',
     icon: 'strategy',
     cost: 5,
@@ -333,6 +359,7 @@ const CARD_TEMPLATES = [
   {
     id: 'perm_head_maid',
     title: 'หัวหน้าแม่บ้าน (ถาวร)',
+    enTitle: 'Exec. Housekeeper',
     category: 'staff',
     icon: 'maid',
     cost: 35,
@@ -345,6 +372,7 @@ const CARD_TEMPLATES = [
   {
     id: 'perm_manager',
     title: 'ผู้จัดการโรงแรม (ถาวร)',
+    enTitle: 'General Manager',
     category: 'staff',
     icon: 'bellboy',
     cost: 40,
@@ -357,6 +385,7 @@ const CARD_TEMPLATES = [
   {
     id: 'perm_sommelier',
     title: 'เชฟมิชลิน (ถาวร)',
+    enTitle: 'Executive Chef',
     category: 'staff',
     icon: 'chef',
     cost: 45,
@@ -366,6 +395,21 @@ const CARD_TEMPLATES = [
     effect: 'checkout_tip_10',
     desc: 'วางบนโต๊ะ: แขกเช็กเอาท์ให้ทิปเพิ่ม +$10'
   }
+];
+
+const HOTEL_VOCAB = [
+  { word: 'Check-in (เช็กอิน)', meaning: '— ลงทะเบียนเข้าพักที่เคาน์เตอร์ต้อนรับ (Front Desk)' },
+  { word: 'Check-out (เช็กเอาท์)', meaning: '— คืนกุญแจห้องและชำระค่าใช้จ่ายเมื่อสิ้นสุดการเข้าพัก' },
+  { word: 'Vacancy (เวแคนซี)', meaning: '— ห้องพักว่างที่พร้อมเปิดให้บริการแก่แขก' },
+  { word: 'Occupancy (ออคคิวแพนซี)', meaning: '— อัตราการเข้าพักของห้องทั้งหมดในโรงแรม' },
+  { word: 'Housekeeping (เฮาส์คีปปิง)', meaning: '— แผนกแม่บ้านที่ดูแลความสะอาดและความเรียบร้อยของห้องพัก' },
+  { word: 'Concierge (คอนเซียร์จ)', meaning: '— พนักงานอำนวยความสะดวก แนะนำสถานที่ และช่วยจัดการความต้องการของแขก' },
+  { word: 'Bellboy / Bellhop (เบลบอย)', meaning: '— พนักงานยกกระเป๋าและพาแขกไปยังห้องพัก' },
+  { word: 'Room Service (รูมเซอร์วิส)', meaning: '— บริการสั่งอาหารและเครื่องดื่มมาเสิร์ฟถึงในห้องพัก' },
+  { word: 'Amenity (อะเมนิตี)', meaning: '— สิ่งอำนวยความสะดวกในห้องพัก เช่น สบู่ แชมพู ผ้าเช็ดตัว' },
+  { word: 'Complimentary (คอมพลิเมนทารี)', meaning: '— บริการเสริมที่โรงแรมมอบให้ฟรีโดยไม่คิดค่าใช้จ่าย' },
+  { word: 'Extend Stay (เอ็กซ์เทนด์ สเตย์)', meaning: '— การขอขยายเวลาเข้าพักต่อจากกำหนดเดิม' },
+  { word: 'Upkeep (อัพคีป)', meaning: '— ค่าใช้จ่ายในการบำรุงรักษาและดูแลห้องพักประจำวัน' }
 ];
 
 const OBJECTIVE_CARDS = [

@@ -44,7 +44,19 @@ body {
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  padding: 8px;
+  padding: 4px;
+}
+
+@media (min-width: 1360px) {
+  html {
+    font-size: 17px;
+  }
+}
+
+@media (min-width: 1720px) {
+  html {
+    font-size: 18px;
+  }
 }
 
 img,
@@ -55,7 +67,8 @@ canvas {
 
 /* TABLETOP FELT MAT FRAME */
 #tabletop-frame {
-  max-width: 1400px;
+  width: 100%;
+  max-width: 1860px;
   margin: 0 auto;
   background-color: var(--felt-mid);
   background-image:
@@ -363,7 +376,7 @@ canvas {
 /* MAIN BOARD GRID */
 .board-layout {
   display: grid;
-  grid-template-columns: 335px 1fr;
+  grid-template-columns: minmax(340px, 385px) 1fr;
   gap: 12px;
   align-items: start;
 }
@@ -918,9 +931,9 @@ canvas {
 
 /* PRINTED TABLETOP CARDS */
 .play-card {
-  flex: 1 1 116px;
-  min-width: 112px;
-  max-width: 146px;
+  flex: 1 1 124px;
+  min-width: 118px;
+  max-width: 178px;
   background: linear-gradient(180deg, #fbf3df 0%, #ead8b1 100%);
   color: var(--card-ink);
   border: 3px solid var(--border-dark);
@@ -1242,6 +1255,77 @@ canvas {
   background: rgba(245, 185, 66, 0.18);
   border: 1px solid var(--gold);
   color: var(--gold);
+}
+
+/* ENGLISH HOTEL VOCABULARY INTEGRATION */
+.card-en-sub {
+  font-size: 0.63rem;
+  font-weight: 700;
+  color: #6b5340;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 3px;
+}
+
+.en-sub {
+  font-size: 0.72em;
+  font-weight: 600;
+  color: #9fc7ba;
+  margin-left: 4px;
+}
+
+.vocab-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(90deg, rgba(28, 48, 66, 0.9) 0%, rgba(20, 32, 46, 0.9) 100%);
+  border: 2px solid #3c658a;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.vocab-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+}
+
+.vocab-tag {
+  font-family: var(--font-pixel);
+  font-size: 0.48rem;
+  background: #234f78;
+  color: #9ed8ff;
+  padding: 3px 6px;
+  border: 1px solid #0c0e12;
+}
+
+.vocab-word {
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.vocab-meaning {
+  color: var(--cream);
+}
+
+.vocab-next-btn {
+  background: #234f78;
+  color: #d9f0ff;
+  border: 2px solid #0c0e12;
+  padding: 2px 8px;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vocab-next-btn:hover {
+  filter: brightness(1.15);
 }
 
 /* MODALS */
