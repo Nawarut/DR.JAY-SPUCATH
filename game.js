@@ -204,14 +204,66 @@
   }
 
   function animateCardPlay(cardIndex, targetEl, title) {
+    if (!state.fxEnabled) return;
     const cardEls = el.handCards.querySelectorAll('.play-card');
     const fromEl = cardEls[cardIndex] || el.handCards;
-    const toEl = targetEl || document.querySelector('.discard-pile');
-    if (!fromEl || !toEl) return;
-    const card = document.createElement('div');
-    card.className = 'flying-card face-up';
-    card.textContent = title || 'CARD';
-    animateFly(fromEl, toEl, card, 340, 0);
+    const discardEl = document.querySelector('.discard-pile');
+    const slamEl = targetEl || document.querySelector('.hotel-board') || discardEl;
+    if (!fromEl || !slamEl || !HTMLElement.prototype.animate) return;
+
+    const fromRect = fromEl.getBoundingClientRect();
+    const slamRect = slamEl.getBoundingClientRect();
+    const discRect = (discardEl || slamEl).getBoundingClientRect();
+
+    const clone = fromEl.classList.contains('play-card')
+      ? fromEl.cloneNode(true)
+      : document.createElement('div');
+    if (!fromEl.classList.contains('play-card')) {
+      clone.className = 'flying-card face-up';
+      clone.textContent = title || 'CARD';
+    } else {
+      clone.classList.remove('selected', 'card-newly-drawn');
+      clone.classList.add('uno-slam-card');
+    }
+
+    const startX = fromRect.left + fromRect.width / 2;
+    const startY = fromRect.top + fromRect.height / 2;
+    const slamX = slamRect.left + slamRect.width / 2;
+    const slamY = slamRect.top + slamRect.height / 2;
+    const endX = discRect.left + discRect.width / 2;
+    const endY = discRect.top + discRect.height / 2;
+
+    clone.style.left = `${startX - 68}px`;
+    clone.style.top = `${startY - 88}px`;
+    el.fxLayer.appendChild(clone);
+
+    const dxSlam = slamX - startX;
+    const dySlam = slamY - startY;
+    const dxEnd = endX - startX;
+    const dyEnd = endY - startY;
+
+    // Flash burst on slam
+    setTimeout(() => {
+      if (!state.fxEnabled) return;
+      const flash = document.createElement('div');
+      flash.className = 'uno-slam-flash';
+      flash.style.left = `${slamX}px`;
+      flash.style.top = `${slamY}px`;
+      el.fxLayer.appendChild(flash);
+      setTimeout(() => flash.remove(), 460);
+    }, 170);
+
+    const anim = clone.animate(
+      [
+        { transform: 'translate(0, 0) scale(0.9) rotate(-8deg)', opacity: 1, offset: 0 },
+        { transform: `translate(${dxSlam}px, ${dySlam - 22}px) scale(1.32) rotate(5deg)`, opacity: 1, offset: 0.34 },
+        { transform: `translate(${dxSlam}px, ${dySlam}px) scale(1.16) rotate(0deg)`, opacity: 1, offset: 0.48 },
+        { transform: `translate(${dxSlam}px, ${dySlam}px) scale(1.16) rotate(0deg)`, opacity: 1, offset: 0.68 },
+        { transform: `translate(${dxEnd}px, ${dyEnd}px) scale(0.35) rotate(12deg)`, opacity: 0.1, offset: 1 }
+      ],
+      { duration: 640, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+    );
+    anim.onfinish = () => clone.remove();
   }
 
   function animateGuestFly(guestIndex, roomEl, guestType) {
@@ -708,7 +760,7 @@
 
     state.ap -= card.ap;
     state.gold -= card.cost;
-    animateCardPlay(cardIndex, document.querySelector('.discard-pile'), card.title);
+    animateCardPlay(cardIndex, document.querySelector('.hotel-board'), card.title);
 
     if (card.effect === 'clean_all') {
       let cleaned = 0;
@@ -1275,7 +1327,7 @@
           <div class="card-cat-ribbon">${catLabel}</div>
           <div class="card-top">
             <span class="card-cost">♦ $${card.cost}</span>
-            <span class="card-ap">◈ ${card.ap} AP</span>
+            <span class="card-ap ${card.ap === 0 ? 'free-ap' : ''}">◈ ${card.ap} AP</span>
           </div>
           <div class="card-art">
             <img src="${PixelSprites.cardIcon(card.icon, 3)}" alt="${card.title}" />
