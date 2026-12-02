@@ -25,6 +25,7 @@
     dayScores: [],
     newlyDrawnUids: [],
     prevHud: { gold: null, rep: null, ap: null },
+    fxEnabled: true,
     gameOver: false
   };
 
@@ -56,6 +57,7 @@
     btnRules: document.getElementById('btn-rules'),
     btnScoreboard: document.getElementById('btn-scoreboard'),
     btnSound: document.getElementById('btn-sound'),
+    btnFx: document.getElementById('btn-fx'),
     btnRestart: document.getElementById('btn-restart'),
     modalRules: document.getElementById('modal-rules'),
     closeRules: document.getElementById('close-rules'),
@@ -147,7 +149,7 @@
   }
 
   function spawnFloatText(targetEl, text, color = '#f5b942') {
-    if (!targetEl) return;
+    if (!state.fxEnabled || !targetEl) return;
     const rect = targetEl.getBoundingClientRect();
     const div = document.createElement('div');
     div.className = 'float-text';
@@ -160,14 +162,14 @@
   }
 
   function bumpElement(targetEl, cls) {
-    if (!targetEl) return;
+    if (!state.fxEnabled || !targetEl) return;
     targetEl.classList.remove(cls);
     void targetEl.offsetWidth;
     targetEl.classList.add(cls);
   }
 
   function animateFly(fromEl, toEl, node, duration = 360, delay = 0) {
-    if (!fromEl || !toEl || !node.animate) {
+    if (!state.fxEnabled || !fromEl || !toEl || !node.animate) {
       node.remove();
       return;
     }
@@ -220,6 +222,105 @@
     chip.className = 'flying-guest';
     chip.innerHTML = `<img src="${PixelSprites.guest(guestType, 3)}" alt="guest" />`;
     animateFly(fromEl, roomEl, chip, 360, 0);
+  }
+
+  const CARD_FX_THEMES = {
+    build: { cls: '', color: '#f5b942', syms: ['▲', '✦', '★'] },
+    clean: { cls: 'fx-clean', color: '#85e3ff', syms: ['✦', '✧', '◈'] },
+    love:  { cls: 'fx-love', color: '#ff7aa2', syms: ['♥', '✦', '★'] },
+    ap:    { cls: 'fx-ap', color: '#5eb8e8', syms: ['◈', '▸', '✦'] },
+    rep:   { cls: 'fx-rep', color: '#b57ae8', syms: ['★', '✦', '✧'] },
+    gold:  { cls: '', color: '#f5b942', syms: ['♦', '$', '✦'] },
+    time:  { cls: 'fx-time', color: '#4cc980', syms: ['◷', '✦', '+'] },
+    vip:   { cls: 'fx-vip', color: '#e85d5d', syms: ['★', '♦', '▸'] }
+  };
+
+  function getCardFxTheme(card) {
+    if (!card) return CARD_FX_THEMES.build;
+    if (card.category === 'room') return CARD_FX_THEMES.build;
+    switch (card.effect) {
+      case 'clean_all':
+      case 'clean_one_bonus':
+        return CARD_FX_THEMES.clean;
+      case 'pamper_guest':
+        return CARD_FX_THEMES.love;
+      case 'gain_ap':
+      case 'draw_2':
+        return CARD_FX_THEMES.ap;
+      case 'gain_rep_4':
+      case 'loyalty_gift':
+        return CARD_FX_THEMES.rep;
+      case 'summon_vip':
+      case 'quick_checkin':
+        return CARD_FX_THEMES.vip;
+      case 'extend_stay':
+        return CARD_FX_THEMES.time;
+      case 'bonus_gold_20':
+      case 'bonus_gold_30':
+      case 'flash_sale':
+      default:
+        return CARD_FX_THEMES.gold;
+    }
+  }
+
+  function playCardEffectFX(card, targetEl, bannerText = '') {
+    if (!state.fxEnabled || !targetEl) return;
+    const rect = targetEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const theme = getCardFxTheme(card);
+
+    // Shockwave ring
+    const ring = document.createElement('div');
+    ring.className = `card-fx-ring ${theme.cls}`;
+    ring.style.left = `${cx}px`;
+    ring.style.top = `${cy}px`;
+    el.fxLayer.appendChild(ring);
+    setTimeout(() => ring.remove(), 600);
+
+    // Burst particles
+    const count = 10;
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('div');
+      p.className = 'card-fx-particle';
+      p.textContent = theme.syms[i % theme.syms.length];
+      p.style.color = theme.color;
+      p.style.left = `${cx}px`;
+      p.style.top = `${cy}px`;
+      el.fxLayer.appendChild(p);
+
+      const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.35 - 0.17);
+      const dist = 34 + Math.random() * 34;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist - 10;
+
+      if (p.animate) {
+        const anim = p.animate(
+          [
+            { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 1 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.25)`, opacity: 0.95, offset: 0.65 },
+            { transform: `translate(calc(-50% + ${dx * 1.15}px), calc(-50% + ${dy * 1.15 + 12}px)) scale(0.7)`, opacity: 0 }
+          ],
+          { duration: 540 + Math.random() * 140, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+        );
+        anim.onfinish = () => p.remove();
+      } else {
+        setTimeout(() => p.remove(), 600);
+      }
+    }
+
+    // Banner text
+    if (bannerText) {
+      const banner = document.createElement('div');
+      banner.className = 'card-fx-banner';
+      banner.style.left = `${cx}px`;
+      banner.style.top = `${cy - 10}px`;
+      banner.style.borderColor = theme.color;
+      banner.style.color = theme.color;
+      banner.textContent = bannerText;
+      el.fxLayer.appendChild(banner);
+      setTimeout(() => banner.remove(), 920);
+    }
   }
 
   function createGuestInstance(forceHighTier = false) {
@@ -278,6 +379,7 @@
     if (!layer || !ev) return;
     layer.innerHTML = '';
     layer.className = '';
+    if (!state.fxEnabled) return;
 
     if (ev.id === 'rainstorm') {
       layer.classList.add('fx-rainstorm');
@@ -490,6 +592,9 @@
     if (card.target === 'occupied_room') {
       return room.type !== null && room.guest !== null;
     }
+    if (card.target === 'dirty_room') {
+      return room.type !== null && room.dirty && !room.guest;
+    }
     return false;
   }
 
@@ -532,13 +637,31 @@
       PixelAudio.checkin();
       const rInfo = ROOM_TYPES[card.roomType];
       addLog(`สร้าง/อัปเกรดห้อง ${room.label} เป็น ${rInfo.name} (${rInfo.stars}★)`, 'good');
-      spawnFloatText(roomEl, `${rInfo.stars}★ ใหม่!`, '#5eb8e8');
+      playCardEffectFX(card, roomEl, `${rInfo.stars}★ ใหม่!`);
     } else if (card.effect === 'pamper_guest') {
       state.gold += 25;
       state.rep += 2;
       PixelAudio.coin();
       addLog(`เชฟเสิร์ฟอาหารที่ห้อง ${room.label}: +$25, +2★`, 'good');
-      spawnFloatText(roomEl, '+$25 +2★', '#4cc980');
+      playCardEffectFX(card, roomEl, '+$25 +2★');
+    } else if (card.effect === 'clean_one_bonus') {
+      room.dirty = false;
+      state.rep += 1;
+      PixelAudio.clean();
+      addLog(`เมดสปีดคลีนห้อง ${room.label} ฟรี และรับ +1★!`, 'good');
+      playCardEffectFX(card, roomEl, '✦ สะอาด +1★');
+    } else if (card.effect === 'extend_stay') {
+      room.guest.nightsLeft += 1;
+      state.gold += 15;
+      PixelAudio.coin();
+      addLog(`ต่อเวลาพักให้ ${room.guest.name} ห้อง ${room.label} +1 คืน และรับ +$15`, 'good');
+      playCardEffectFX(card, roomEl, '+1 คืน +$15');
+    } else if (card.effect === 'loyalty_gift') {
+      state.rep += 3;
+      drawCards(1);
+      PixelAudio.checkin();
+      addLog(`มอบของขวัญแขกห้อง ${room.label}: +3★ และจั่วการ์ด 1 ใบ!`, 'good');
+      playCardEffectFX(card, roomEl, '+3★ +1 การ์ด');
     }
 
     state.discard.push(state.hand.splice(cardIndex, 1)[0]);
@@ -563,6 +686,26 @@
       return;
     }
 
+    // Pre-check for quick_checkin so we don't waste card/gold if no valid match
+    let matchedGuestIdx = -1;
+    let matchedRoom = null;
+    if (card.effect === 'quick_checkin') {
+      for (let gi = 0; gi < state.lobby.length; gi++) {
+        const g = state.lobby[gi];
+        const r = state.rooms.find(rm => isRoomValidForGuest(rm, g));
+        if (r) {
+          matchedGuestIdx = gi;
+          matchedRoom = r;
+          break;
+        }
+      }
+      if (!matchedRoom) {
+        PixelAudio.error();
+        setStatus('ไม่มีแขกในล็อบบี้และห้องว่างที่จับคู่ได้ในตอนนี้!');
+        return;
+      }
+    }
+
     state.ap -= card.ap;
     state.gold -= card.cost;
     animateCardPlay(cardIndex, document.querySelector('.discard-pile'), card.title);
@@ -573,8 +716,13 @@
         if (r.dirty) {
           r.dirty = false;
           cleaned++;
+          const rEl = document.querySelector(`[data-room-id="${r.id}"]`);
+          playCardEffectFX(card, rEl, '✦ สะอาด!');
         }
       });
+      if (cleaned === 0) {
+        playCardEffectFX(card, el.floorsContainer, '✦ สะอาดเอี่ยม!');
+      }
       PixelAudio.clean();
       addLog(`ทีมแม่บ้านทำความสะอาด ${cleaned} ห้องเรียบร้อย!`, 'good');
     } else if (card.effect === 'gain_ap') {
@@ -582,19 +730,44 @@
       drawCards(1);
       PixelAudio.card();
       addLog('พนักงานต้อนรับช่วยงาน: +1 AP และจั่วการ์ด 1 ใบ!', 'good');
+      playCardEffectFX(card, document.querySelector('.token-ap'), '+1 AP +1 การ์ด');
     } else if (card.effect === 'gain_rep_4') {
       state.rep += 4;
       PixelAudio.checkin();
       addLog('แคมเปญโปรโมทสำเร็จ: ชื่อเสียง +4★!', 'good');
+      playCardEffectFX(card, document.querySelector('.token-rep'), '+4★');
     } else if (card.effect === 'summon_vip') {
       const vipGuest = createGuestInstance(true);
       state.lobby.push(vipGuest);
       PixelAudio.checkin();
       addLog(`เชิญแขกพิเศษ "${vipGuest.name}" มาถึงล็อบบี้!`, 'good');
+      playCardEffectFX(card, el.lobbyQueue, `VIP: ${vipGuest.name}`);
     } else if (card.effect === 'bonus_gold_20' || card.effect === 'bonus_gold_30') {
       state.gold += 20;
       PixelAudio.coin();
       addLog('บริการฟาสต์แทร็ก: รับเงินทุนหมุนเวียน +$20', 'good');
+      playCardEffectFX(card, document.querySelector('.token-gold'), '+$20');
+    } else if (card.effect === 'quick_checkin' && matchedRoom) {
+      const guest = state.lobby[matchedGuestIdx];
+      const roomEl = document.querySelector(`[data-room-id="${matchedRoom.id}"]`);
+      animateGuestFly(matchedGuestIdx, roomEl, guest.type);
+      matchedRoom.guest = { ...guest, nightsLeft: guest.nights };
+      state.lobby.splice(matchedGuestIdx, 1);
+      PixelAudio.checkin();
+      addLog(`เบลบอยเช็กอิน ${guest.name} เข้าห้อง ${matchedRoom.label} ทันที!`, 'good');
+      playCardEffectFX(card, roomEl, 'EXPRESS CHECK-IN!');
+    } else if (card.effect === 'flash_sale') {
+      const builtRooms = state.rooms.filter(r => r.type !== null);
+      const bonus = builtRooms.length * 15;
+      state.gold += bonus;
+      PixelAudio.coin();
+      addLog(`ดีลนาทีทอง (${builtRooms.length} ห้อง): รับเงิน +$${bonus}!`, 'good');
+      playCardEffectFX(card, document.querySelector('.token-gold'), `+$${bonus}`);
+    } else if (card.effect === 'draw_2') {
+      drawCards(2);
+      PixelAudio.card();
+      addLog('จัดแผนต้อนรับใหม่: จั่วการ์ด 2 ใบ!', 'good');
+      playCardEffectFX(card, el.handCards, '+2 การ์ด');
     }
 
     state.discard.push(state.hand.splice(cardIndex, 1)[0]);
@@ -1253,6 +1426,19 @@
   el.btnSound.addEventListener('click', () => {
     const on = PixelAudio.toggle();
     el.btnSound.textContent = on ? '♪ เสียง: เปิด' : '✕ เสียง: ปิด';
+  });
+
+  el.btnFx.addEventListener('click', () => {
+    PixelAudio.click();
+    state.fxEnabled = !state.fxEnabled;
+    el.btnFx.textContent = state.fxEnabled ? '✦ เอฟเฟกต์: เปิด' : '✕ เอฟเฟกต์: ปิด';
+    if (!state.fxEnabled) {
+      el.eventFxLayer.innerHTML = '';
+      el.eventFxLayer.className = '';
+      el.fxLayer.innerHTML = '';
+    } else if (state.currentEvent) {
+      applyEventVisualFX(state.currentEvent);
+    }
   });
 
   // Unlock 8-bit BGM on first user interaction

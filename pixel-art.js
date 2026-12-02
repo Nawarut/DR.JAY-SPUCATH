@@ -284,6 +284,66 @@ const PixelSprites = (() => {
         '..........',
         '..........'
       ]
+    },
+    bellboy: {
+      palette: { R: '#e85d5d', G: '#f5b942', S: '#f7c59f', D: '#1b1420' },
+      grid: [
+        '...RRRR...',
+        '..RGGGGR..',
+        '..SSSSSS..',
+        '..SDSDSD..',
+        '...SSSS...',
+        '..RRRRRR..',
+        '.RRGGGGRR.',
+        '..RRRRRR..',
+        '..DD..DD..',
+        '..........'
+      ]
+    },
+    clock: {
+      palette: { G: '#f5b942', W: '#f7eed6', D: '#1b1420', B: '#5eb8e8' },
+      grid: [
+        '..GGGGGG..',
+        '.GWWWWWWG.',
+        'GWWDWWWWWG',
+        'GWWDWWWWWG',
+        'GWWDDBBWWG',
+        'GWWWWWWWWG',
+        '.GWWWWWWG.',
+        '..GGGGGG..',
+        '..........',
+        '..........'
+      ]
+    },
+    coin: {
+      palette: { G: '#f5b942', Y: '#ffe680', B: '#b87b16', D: '#1b1420' },
+      grid: [
+        '..GGGGGG..',
+        '.GYYYYYYG.',
+        'GYGGBBGGYG',
+        'GYGBYYBGYG',
+        'GYGBYYBGYG',
+        'GYGGBBGGYG',
+        '.GYYYYYYG.',
+        '..GGGGGG..',
+        '..........',
+        '..........'
+      ]
+    },
+    gift: {
+      palette: { R: '#e85d5d', G: '#f5b942', W: '#f7eed6', D: '#1b1420' },
+      grid: [
+        '..GG..GG..',
+        '.GWWGGWWG.',
+        '.GGGGGGGG.',
+        '.RRRRRRRR.',
+        '.RRRGGGRR.',
+        '.RRRGGGRR.',
+        '.RRRGGGRR.',
+        '.RRRRRRRR.',
+        '..........',
+        '..........'
+      ]
     }
   };
 

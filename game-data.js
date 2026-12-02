@@ -257,12 +257,78 @@ const CARD_TEMPLATES = [
     id: 'strat_express_checkout',
     title: 'บริการฟาสต์แทร็ก',
     category: 'strategy',
-    icon: 'chef',
+    icon: 'coin',
     cost: 0,
     ap: 0,
     target: 'global',
     effect: 'bonus_gold_20',
     desc: 'รับเงินทุนหมุนเวียน +$20 ทันที (0 AP)'
+  },
+  {
+    id: 'staff_bellboy',
+    title: 'เบลบอยเช็กอินด่วน',
+    category: 'staff',
+    icon: 'bellboy',
+    cost: 10,
+    ap: 0,
+    target: 'global',
+    effect: 'quick_checkin',
+    desc: 'เช็กอินแขกในล็อบบี้เข้าห้องว่างทันที (0 AP)'
+  },
+  {
+    id: 'staff_inspector',
+    title: 'เมดสปีดคลีน',
+    category: 'staff',
+    icon: 'maid',
+    cost: 0,
+    ap: 0,
+    target: 'dirty_room',
+    effect: 'clean_one_bonus',
+    desc: 'ล้างห้องสกปรก 1 ห้องฟรี และรับ +1★ (0 AP)'
+  },
+  {
+    id: 'strat_extend_stay',
+    title: 'โปรต่อเวลาพัก',
+    category: 'strategy',
+    icon: 'clock',
+    cost: 12,
+    ap: 0,
+    target: 'occupied_room',
+    effect: 'extend_stay',
+    desc: 'แขกในห้องพักเพิ่ม +1 คืน และรับ +$15 (0 AP)'
+  },
+  {
+    id: 'strat_flash_sale',
+    title: 'ดีลนาทีทอง',
+    category: 'strategy',
+    icon: 'coin',
+    cost: 0,
+    ap: 1,
+    target: 'global',
+    effect: 'flash_sale',
+    desc: 'รับ +$15 ต่อทุกห้องที่สร้างแล้วในโรงแรม'
+  },
+  {
+    id: 'strat_loyalty_gift',
+    title: 'ของขวัญต้อนรับ',
+    category: 'strategy',
+    icon: 'gift',
+    cost: 20,
+    ap: 0,
+    target: 'occupied_room',
+    effect: 'loyalty_gift',
+    desc: 'มอบของขวัญแขก: +3★ ทันที และจั่วการ์ด 1 ใบ'
+  },
+  {
+    id: 'strat_replan',
+    title: 'จัดแผนต้อนรับใหม่',
+    category: 'strategy',
+    icon: 'strategy',
+    cost: 5,
+    ap: 0,
+    target: 'global',
+    effect: 'draw_2',
+    desc: 'จั่วการ์ดเพิ่ม 2 ใบทันที (0 AP)'
   }
 ];
 
@@ -271,12 +337,18 @@ const DECK_RECIPE = [
   { id: 'build_deluxe', count: 4 },
   { id: 'build_spa', count: 2 },
   { id: 'upgrade_suite', count: 3 },
-  { id: 'staff_maid', count: 3 },
-  { id: 'staff_chef', count: 3 },
+  { id: 'staff_maid', count: 2 },
+  { id: 'staff_chef', count: 2 },
   { id: 'staff_concierge', count: 2 },
+  { id: 'staff_bellboy', count: 2 },
+  { id: 'staff_inspector', count: 2 },
   { id: 'strat_promo', count: 2 },
   { id: 'strat_vip_invite', count: 2 },
-  { id: 'strat_express_checkout', count: 2 }
+  { id: 'strat_express_checkout', count: 2 },
+  { id: 'strat_extend_stay', count: 2 },
+  { id: 'strat_flash_sale', count: 2 },
+  { id: 'strat_loyalty_gift', count: 2 },
+  { id: 'strat_replan', count: 2 }
 ];
 
 const DAILY_EVENTS = [

@@ -1737,9 +1737,13 @@ canvas {
 
   .hud-actions {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 4px;
+  }
+
+  .hud-actions .pixel-btn {
+    flex: 1 1 calc(33.33% - 4px);
   }
 
   .pixel-btn {
@@ -2158,4 +2162,75 @@ canvas {
   0% { transform: translateY(15px) scale(0.8); opacity: 0; }
   35% { opacity: 1; }
   100% { transform: translateY(-48px) scale(1.1); opacity: 0; }
+}
+
+/* CARD USE EFFECTS */
+.card-fx-ring {
+  position: fixed;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border: 3px solid var(--gold);
+  box-shadow: 0 0 10px rgba(245, 185, 66, 0.7);
+  pointer-events: none;
+  animation: fxRingExpand 0.55s ease-out forwards;
+}
+
+.card-fx-ring.fx-clean { border-color: #85e3ff; box-shadow: 0 0 10px rgba(133, 227, 255, 0.8); }
+.card-fx-ring.fx-love { border-color: #ff7aa2; box-shadow: 0 0 10px rgba(255, 122, 162, 0.8); }
+.card-fx-ring.fx-ap { border-color: #5eb8e8; box-shadow: 0 0 10px rgba(94, 184, 232, 0.8); }
+.card-fx-ring.fx-rep { border-color: #b57ae8; box-shadow: 0 0 10px rgba(181, 122, 232, 0.8); }
+.card-fx-ring.fx-time { border-color: #4cc980; box-shadow: 0 0 10px rgba(76, 201, 128, 0.8); }
+.card-fx-ring.fx-vip { border-color: #e85d5d; box-shadow: 0 0 10px rgba(232, 93, 93, 0.8); }
+
+@keyframes fxRingExpand {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(3.8);
+    opacity: 0;
+  }
+}
+
+.card-fx-particle {
+  position: fixed;
+  font-family: var(--font-pixel);
+  font-size: 0.8rem;
+  text-shadow: 2px 2px 0 #000;
+  pointer-events: none;
+  z-index: 260;
+}
+
+.card-fx-banner {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-pixel);
+  font-size: 0.72rem;
+  padding: 4px 10px;
+  background: rgba(20, 15, 28, 0.92);
+  border: 2px solid var(--gold);
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #000;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  z-index: 265;
+  animation: fxBannerPop 0.9s ease-out forwards;
+}
+
+@keyframes fxBannerPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.7);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -60%) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -115%) scale(0.95);
+  }
 }
